@@ -31,6 +31,7 @@ import {
   type LocalDate,
   monthEnd,
   parse,
+  totalFromPrice,
   toYearMonth,
 } from "../src/lib/finance";
 import { ASSISTANT_CONSENT_VERSION } from "../src/lib/legal/assistant-consent";
@@ -101,6 +102,7 @@ import {
   createTransaction,
   createTransfer,
 } from "../src/server/domain/transactions";
+import { createFillUp, createVehicle } from "../src/server/domain/vehicles";
 import {
   ACCESS_LINK_TTL_MS,
   accessLinkUrl,
@@ -770,6 +772,7 @@ async function main(): Promise<void> {
   await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
   await seedJournal(ctx);
   await seedWeeklyFocus(ctx);
+  await seedVehicles(ctx, { card, categoryId: cat("Transporte") });
 
   // Tips -----------------------------------------------------------------------
   // Off for every account of the demo (and the pending invite) with --sem-dicas.
@@ -1574,6 +1577,14 @@ async function seedPeople(
       updatedBy: admin.id,
       updatedAt: ago(0),
     },
+    // Veículos, for Ana only (not Bruno).
+    {
+      userId: admin.id,
+      key: "veiculos",
+      enabled: true,
+      updatedBy: admin.id,
+      updatedAt: ago(0),
+    },
     // Finanças compartilhadas, for the two of them (the group "Casa").
     {
       userId: admin.id,
@@ -2120,6 +2131,136 @@ async function seedJournal(ctx: Awaited<ReturnType<typeof getUserContext>>) {
       { day: dayAgo(27), body: beach },
     ].map((entry) => ({ userId: ctx.userId, revision: 1, ...entry })),
   );
+}
+
+/**
+ * Veículos: Ana's flex "Onix" (44 l, from 30.000 km) with ten fill-ups over
+ * the last four months: partials, one after a missed record, gasoline and
+ * ethanol, the dashboard range on five full tanks (four open a measured
+ * stretch), and the last two launched
+ * on her card.
+ */
+async function seedVehicles(
+  ctx: Awaited<ReturnType<typeof getUserContext>>,
+  { card, categoryId }: { card: string; categoryId: string },
+) {
+  const onix = await createVehicle(ctx, {
+    name: "Onix",
+    kind: "car",
+    fuel: "flex",
+    tankMl: 44_000,
+    initialOdometerKm: 30_000,
+  });
+  const fillUps: {
+    daysAgo: number;
+    odometerKm: number;
+    liters: number;
+    priceMillis: number;
+    fuel: "gasoline" | "ethanol";
+    fullTank?: boolean;
+    missedPrevious?: boolean;
+    rangeKm?: number;
+    launch?: boolean;
+  }[] = [
+    {
+      daysAgo: 115,
+      odometerKm: 30_180,
+      liters: 40,
+      priceMillis: 5790,
+      fuel: "gasoline",
+      rangeKm: 520,
+    },
+    {
+      daysAgo: 102,
+      odometerKm: 30_420,
+      liters: 20,
+      priceMillis: 5790,
+      fuel: "gasoline",
+      fullTank: false,
+    },
+    {
+      daysAgo: 90,
+      odometerKm: 30_700,
+      liters: 25,
+      priceMillis: 5850,
+      fuel: "gasoline",
+      rangeKm: 370,
+    },
+    {
+      daysAgo: 76,
+      odometerKm: 31_020,
+      liters: 40,
+      priceMillis: 3990,
+      fuel: "ethanol",
+      rangeKm: 380,
+    },
+    {
+      daysAgo: 62,
+      odometerKm: 31_360,
+      liters: 41,
+      priceMillis: 3950,
+      fuel: "ethanol",
+    },
+    {
+      daysAgo: 50,
+      odometerKm: 32_100,
+      liters: 38,
+      priceMillis: 5890,
+      fuel: "gasoline",
+      missedPrevious: true,
+    },
+    {
+      daysAgo: 36,
+      odometerKm: 32_560,
+      liters: 39,
+      priceMillis: 5920,
+      fuel: "gasoline",
+      rangeKm: 500,
+    },
+    {
+      daysAgo: 22,
+      odometerKm: 32_800,
+      liters: 20,
+      priceMillis: 4050,
+      fuel: "ethanol",
+      fullTank: false,
+    },
+    {
+      daysAgo: 10,
+      odometerKm: 33_050,
+      liters: 22,
+      priceMillis: 5950,
+      fuel: "gasoline",
+      launch: true,
+    },
+    {
+      daysAgo: 3,
+      odometerKm: 33_520,
+      liters: 40,
+      priceMillis: 5990,
+      fuel: "gasoline",
+      rangeKm: 515,
+      launch: true,
+    },
+  ];
+  for (const fill of fillUps) {
+    const litersMl = fill.liters * 1000;
+    await createFillUp(ctx, {
+      id: uuidv7(),
+      vehicleId: onix.id,
+      occurredOn: iso(addDays(ctx.today, -fill.daysAgo)),
+      odometerKm: fill.odometerKm,
+      litersMl,
+      totalCents: totalFromPrice(litersMl, fill.priceMillis),
+      fuel: fill.fuel,
+      fullTank: fill.fullTank ?? true,
+      missedPrevious: fill.missedPrevious ?? false,
+      dashboardRangeKm: fill.rangeKm ?? null,
+      link: fill.launch
+        ? { mode: "create", accountId: card, categoryId }
+        : { mode: "none" },
+    });
+  }
 }
 
 // Ana's focus of last week and of this one; the next one is left for the e2e
