@@ -116,3 +116,32 @@ export const fuelFillUps = pgTable(
     index("fuel_fill_ups_user_idx").on(t.userId),
   ],
 );
+
+/**
+ * Dashboard range readings saved from "Comparar autonomia" (doc 02 §6.21):
+ * the odometer and the range the dashboard showed, to compare with the next
+ * one. The id comes from the client (a resubmission creates nothing new);
+ * one reading per odometer of a vehicle.
+ */
+export const rangeReadings = pgTable(
+  "range_readings",
+  {
+    id: idColumn(),
+    userId: userIdColumn(),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id, { onDelete: "cascade" }),
+    odometerKm: integer("odometer_km").notNull(),
+    rangeKm: integer("range_km").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("range_readings_odometer_check", sql`${t.odometerKm} >= 0`),
+    check("range_readings_range_check", sql`${t.rangeKm} between 0 and 3000`),
+    uniqueIndex("range_readings_vehicle_odometer_key").on(
+      t.vehicleId,
+      t.odometerKm,
+    ),
+    index("range_readings_user_idx").on(t.userId),
+  ],
+);

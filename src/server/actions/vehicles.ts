@@ -8,6 +8,7 @@ import {
   ODOMETER_MAX_KM,
   RANGE_MAX_KM,
   RANGE_MIN_KM,
+  READING_RANGE_MIN_KM,
   TANK_MAX_ML,
   TANK_MIN_ML,
   VEHICLE_FUEL_VALUES,
@@ -18,8 +19,10 @@ import { FILL_UP_FUELS } from "@/server/db/schema";
 import { getUserContext } from "@/server/domain/context";
 import {
   createFillUp,
+  createRangeReading,
   createVehicle,
   deleteFillUp,
+  deleteRangeReading,
   deleteVehicle,
   fillUpCandidates,
   restoreFillUp,
@@ -35,6 +38,7 @@ import { vehiclesAction } from "./vehicles-action";
 const ODOMETER_ERROR = "Informe o odômetro.";
 const LITERS_ERROR = "Informe os litros.";
 const RANGE_ERROR = "Use um número entre 1 e 3.000 km.";
+const READING_RANGE_ERROR = "Use um número entre 0 e 3.000 km.";
 const TANK_ERROR = "Use entre 1 e 500 litros.";
 
 const odometer = z
@@ -183,4 +187,44 @@ export const fillUpCandidatesAction = vehiclesAction
   .action(async ({ parsedInput, ctx: { user } }) => {
     const ctx = await getUserContext(user.id);
     return fillUpCandidates(ctx, parsedInput);
+  });
+
+const readingFields = {
+  id: idSchema,
+  vehicleId: idSchema,
+  odometerKm: odometer,
+  rangeKm: z
+    .number({ error: READING_RANGE_ERROR })
+    .int({ error: READING_RANGE_ERROR })
+    .min(READING_RANGE_MIN_KM, { error: READING_RANGE_ERROR })
+    .max(RANGE_MAX_KM, { error: READING_RANGE_ERROR }),
+};
+
+/** Saves a dashboard range reading ("Comparar autonomia"). */
+export const createRangeReadingAction = vehiclesAction
+  .inputSchema(z.object(readingFields))
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    const ctx = await getUserContext(user.id);
+    const result = await createRangeReading(ctx, parsedInput);
+    refresh();
+    return result;
+  });
+
+export const deleteRangeReadingAction = vehiclesAction
+  .inputSchema(z.object({ id: idSchema }))
+  .action(async ({ parsedInput: { id }, ctx: { user } }) => {
+    const ctx = await getUserContext(user.id);
+    const snapshot = await deleteRangeReading(ctx, id);
+    refresh();
+    return snapshot;
+  });
+
+/** "Desfazer" of a deletion: the reading comes back with its id and day. */
+export const restoreRangeReadingAction = vehiclesAction
+  .inputSchema(z.object({ ...readingFields, createdAt: z.date() }))
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    const ctx = await getUserContext(user.id);
+    const result = await createRangeReading(ctx, parsedInput);
+    refresh();
+    return result;
   });

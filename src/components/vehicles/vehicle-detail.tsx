@@ -21,6 +21,7 @@ import { FuelChoiceSheet } from "./fuel-choice-sheet";
 import { buildVehicleView, type FillUpItem } from "./model";
 import { MonthlySpendList } from "./monthly-spend-list";
 import { RangeAccuracyCard } from "./range-accuracy-card";
+import { RangeCompareSheet } from "./range-compare-sheet";
 import { TripCalculatorSheet } from "./trip-calculator-sheet";
 import { VehicleSheet } from "./vehicle-sheet";
 
@@ -28,7 +29,8 @@ type Target =
   | { kind: "vehicle" }
   | { kind: "fill-up"; item: FillUpItem | null }
   | { kind: "trip" }
-  | { kind: "fuel" };
+  | { kind: "fuel" }
+  | { kind: "range" };
 
 /**
  * A vehicle (doc 02 §6.21): consumption, the dashboard range's accuracy, the
@@ -114,7 +116,9 @@ export function VehicleDetail({
 
           <RangeAccuracyCard
             range={view.range}
+            lastReadingLine={view.lastReadingLine}
             onEditVehicle={() => sheet.show({ kind: "vehicle" })}
+            onCompare={() => sheet.show({ kind: "range" })}
           />
         </>
       )}
@@ -195,6 +199,17 @@ export function VehicleDetail({
                 ? (view.lastPriceMillis[view.items[0].fuel] ?? null)
                 : null
             }
+          />
+        ) : sheet.target?.kind === "range" ? (
+          <RangeCompareSheet
+            key={sheet.key}
+            vehicleId={vehicle.id}
+            fillUps={vehicle.fillUps}
+            readings={vehicle.rangeReadings}
+            initialOdometerKm={vehicle.initialOdometerKm}
+            tankMl={vehicle.tankMl}
+            kmPerLiter={view.kmPerLiter}
+            onDone={sheet.close}
           />
         ) : sheet.target?.kind === "fuel" ? (
           <FuelChoiceSheet

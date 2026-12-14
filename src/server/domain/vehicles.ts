@@ -12,7 +12,9 @@ import {
   type FillUpPoint,
   type FuelKind,
   iso,
+  localDateIn,
   parse,
+  type SavedRangeReading,
 } from "@/lib/finance";
 import { shortDateLabel } from "@/lib/format/date";
 import { formatKm } from "@/lib/format/fuel";
@@ -29,6 +31,7 @@ import {
   categories,
   finAccounts,
   fuelFillUps,
+  rangeReadings,
   transactions,
   vehicles,
 } from "@/server/db/schema";
@@ -44,6 +47,10 @@ export const FILL_UP_NOT_FOUND = "Abastecimento";
 export const FILL_UP_FUEL_INVALID = "Escolha um combustível deste veículo.";
 export const FILL_UP_FUTURE = "A data não pode ser depois de hoje.";
 export const FILL_UP_DUPLICATE = "Já há um abastecimento com esse odômetro.";
+export const RANGE_READING_NOT_FOUND = "Leitura";
+export const RANGE_READING_DUPLICATE = "Já há uma leitura com esse odômetro.";
+/** How many saved readings the vehicle's screen lists. */
+export const RANGE_READINGS_SHOWN = 5;
 export const FILL_UP_TRANSACTION_TAKEN =
   "Este lançamento já está ligado a outro abastecimento.";
 /** Prefix of the description of an expense launched with a fill-up. */
@@ -72,7 +79,14 @@ export type FillUpRow = FillUpPoint & {
   transaction: { id: string; accountName: string } | null;
 };
 
-export type VehicleDetail = Vehicle & { fillUps: FillUpRow[] };
+/** A saved range reading; `occurredOn` is the day it was saved. */
+export type RangeReadingRow = SavedRangeReading;
+
+export type VehicleDetail = Vehicle & {
+  fillUps: FillUpRow[];
+  /** The latest saved range readings, highest odometer first. */
+  rangeReadings: RangeReadingRow[];
+};
 
 const vehicleColumns = {
   id: vehicles.id,
@@ -174,7 +188,7 @@ export async function vehicleCount(userId: string): Promise<number> {
   return row?.count ?? 0;
 }
 
-/** A vehicle and all its fill-ups, oldest first. */
+/** A vehicle, all its fill-ups (oldest first) and its latest readings. */
 export async function getVehicleDetail(
   ctx: UserContext,
   id: string,
@@ -205,8 +219,30 @@ export async function getVehicleDetail(
       and(eq(fuelFillUps.vehicleId, id), eq(fuelFillUps.userId, ctx.userId)),
     )
     .orderBy(asc(fuelFillUps.occurredOn), asc(fuelFillUps.odometerKm));
+  const readings = await db
+    .select({
+      id: rangeReadings.id,
+      odometerKm: rangeReadings.odometerKm,
+      rangeKm: rangeReadings.rangeKm,
+      createdAt: rangeReadings.createdAt,
+    })
+    .from(rangeReadings)
+    .where(
+      and(
+        eq(rangeReadings.vehicleId, id),
+        eq(rangeReadings.userId, ctx.userId),
+      ),
+    )
+    .orderBy(desc(rangeReadings.odometerKm))
+    .limit(RANGE_READINGS_SHOWN);
   return {
     ...vehicle,
+    rangeReadings: readings.map((row) => ({
+      id: row.id,
+      odometerKm: row.odometerKm,
+      rangeKm: row.rangeKm,
+      occurredOn: iso(localDateIn(row.createdAt, ctx.timeZone)),
+    })),
     fillUps: rows.map((row) => ({
       ...toPoint(row),
       transaction:
@@ -734,6 +770,100 @@ export async function restoreFillUp(
   }
   const { transactionId: _transactionId, ...values } = snapshot;
   return createFillUp(ctx, { ...values, link });
+}
+
+// ---------------------------------------------------------------- range readings
+
+export type RangeReadingInput = {
+  /** Client-generated UUID: resubmitting it creates nothing new. */
+  id: string;
+  vehicleId: string;
+  odometerKm: number;
+  rangeKm: number;
+  /** Only the "Desfazer" of a deletion: the instant it was first saved. */
+  createdAt?: Date;
+};
+
+/** What "Desfazer" of a deletion needs to put the reading back. */
+export type RangeReadingSnapshot = {
+  id: string;
+  vehicleId: string;
+  odometerKm: number;
+  rangeKm: number;
+  createdAt: Date;
+};
+
+const ownedReading = (ctx: UserContext, id: string) =>
+  and(eq(rangeReadings.id, id), eq(rangeReadings.userId, ctx.userId));
+
+/**
+ * Saves the dashboard's range at an odometer ("Comparar autonomia"). The
+ * odometer may not be below the vehicle's initial one nor repeat another
+ * reading of it; the vehicle is locked so two saves cannot both pass.
+ */
+export async function createRangeReading(
+  ctx: UserContext,
+  input: RangeReadingInput,
+): Promise<{ id: string }> {
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: rangeReadings.id })
+      .from(rangeReadings)
+      .where(ownedReading(ctx, input.id))
+      .limit(1);
+    if (existing) return { id: existing.id };
+    const vehicle = await lockVehicle(tx, ctx, input.vehicleId);
+    if (
+      vehicle.initialOdometerKm !== null &&
+      input.odometerKm < vehicle.initialOdometerKm
+    ) {
+      throw new DomainError(
+        `O odômetro não pode ser menor que o inicial do veículo (${formatKm(vehicle.initialOdometerKm)}).`,
+      );
+    }
+    const [duplicate] = await tx
+      .select({ id: rangeReadings.id })
+      .from(rangeReadings)
+      .where(
+        and(
+          eq(rangeReadings.vehicleId, vehicle.id),
+          eq(rangeReadings.odometerKm, input.odometerKm),
+        ),
+      )
+      .limit(1);
+    if (duplicate) throw new DomainError(RANGE_READING_DUPLICATE);
+    const now = new Date();
+    const createdAt =
+      input.createdAt && input.createdAt < now ? input.createdAt : now;
+    await tx.insert(rangeReadings).values({
+      id: input.id,
+      userId: ctx.userId,
+      vehicleId: vehicle.id,
+      odometerKm: input.odometerKm,
+      rangeKm: input.rangeKm,
+      createdAt,
+    });
+    return { id: input.id };
+  });
+}
+
+/** Deletes a saved reading; returns what its "Desfazer" needs. */
+export async function deleteRangeReading(
+  ctx: UserContext,
+  id: string,
+): Promise<RangeReadingSnapshot> {
+  const [row] = await db
+    .delete(rangeReadings)
+    .where(ownedReading(ctx, id))
+    .returning({
+      id: rangeReadings.id,
+      vehicleId: rangeReadings.vehicleId,
+      odometerKm: rangeReadings.odometerKm,
+      rangeKm: rangeReadings.rangeKm,
+      createdAt: rangeReadings.createdAt,
+    });
+  if (!row) throw notFound(RANGE_READING_NOT_FOUND);
+  return row;
 }
 
 // ---------------------------------------------------------------- forms

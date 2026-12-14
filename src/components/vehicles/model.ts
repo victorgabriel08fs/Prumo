@@ -2,16 +2,20 @@ import {
   averageKmPerLiter,
   averagePricePerLiterMillis,
   type ConsumptionSegment,
+  compareRange,
   consumptionSegments,
   costPerKmCents,
+  estimateFuelLeft,
   type FillUpPoint,
   type FuelKind,
   monthlySpend,
   pricePerLiterMillis,
   rangeAccuracy,
+  rangeReference,
+  type SavedRangeReading,
   sortFillUps,
 } from "@/lib/finance/fuel";
-import { monthLabel, monthNameLabel } from "@/lib/format/date";
+import { monthLabel, monthNameLabel, shortDateLabel } from "@/lib/format/date";
 import {
   formatCostPerKm,
   formatKm,
@@ -19,7 +23,13 @@ import {
   formatLiters,
   formatPercentDelta,
 } from "@/lib/format/fuel";
-import { FUEL_LABEL, fuelsFor, type VehicleFuel } from "@/lib/vehicles/rules";
+import {
+  FUEL_LABEL,
+  fuelsFor,
+  RANGE_MAX_KM,
+  READING_RANGE_MIN_KM,
+  type VehicleFuel,
+} from "@/lib/vehicles/rules";
 
 /**
  * View-model of Veículos (doc 02 §6.21): pure, so the screens and the tests
@@ -91,6 +101,8 @@ export type VehicleView = {
   lastPriceMillis: Partial<Record<FuelKind, number>>;
   /** The latest fill-up (the odometer hint of the sheet). */
   last: { occurredOn: string; odometerKm: number } | null;
+  /** "Última leitura: …" of "Precisão da autonomia", with a saved one. */
+  lastReadingLine: string | null;
 };
 
 /** The sentence of "Precisão da autonomia" for a mean signed error. */
@@ -114,6 +126,7 @@ export function buildVehicleView(
     fillUps: (FillUpPoint & {
       transaction: { id: string; accountName: string } | null;
     })[];
+    rangeReadings?: SavedRangeReading[];
   },
   todayIso: string,
 ): VehicleView {
@@ -181,6 +194,7 @@ export function buildVehicleView(
     last: lastPoint
       ? { occurredOn: lastPoint.occurredOn, odometerKm: lastPoint.odometerKm }
       : null,
+    lastReadingLine: lastReadingLine(vehicle.rangeReadings ?? []),
   };
 }
 
@@ -196,4 +210,151 @@ export function odometerHint(
 ): string | null {
   if (!last) return null;
   return `Último: ${formatKm(last.odometerKm)} em ${shortDate(last.occurredOn)}`;
+}
+
+// ---------------------------------------------------------------- range readings
+
+function latestReading(
+  readings: readonly SavedRangeReading[],
+): SavedRangeReading | null {
+  let latest: SavedRangeReading | null = null;
+  for (const reading of readings) {
+    if (!latest || reading.odometerKm > latest.odometerKm) latest = reading;
+  }
+  return latest;
+}
+
+/** "Última leitura: 33.640 km, painel 420 km (14/dez)."; null without any. */
+export function lastReadingLine(
+  readings: readonly SavedRangeReading[],
+): string | null {
+  const latest = latestReading(readings);
+  if (!latest) return null;
+  return `Última leitura: ${formatKm(latest.odometerKm)}, painel ${formatKm(latest.rangeKm)} (${shortDateLabel(latest.occurredOn)}).`;
+}
+
+/** "33.640 km · painel 420 km · 14/dez" of a saved reading's row. */
+export function readingLine(reading: SavedRangeReading): string {
+  return `${formatKm(reading.odometerKm)} · painel ${formatKm(reading.rangeKm)} · ${shortDateLabel(reading.occurredOn)}`;
+}
+
+export const READING_RANGE_ERROR = "Use um número entre 0 e 3.000 km.";
+export const RANGE_COMPARE_PROMPT =
+  "Informe o odômetro e a autonomia do painel.";
+export const RANGE_COMPARE_NONE =
+  "Ainda não há leitura anterior. Salve esta para comparar na próxima.";
+export const RANGE_COMPARE_REFILLED =
+  "Você abasteceu depois da última leitura. Salve esta para comparar na próxima.";
+
+export type RangeCompareInput = {
+  fillUps: readonly FillUpPoint[];
+  readings: readonly SavedRangeReading[];
+  initialOdometerKm: number | null;
+  tankMl: number | null;
+  /** The vehicle's average consumption, for what is left in the tank. */
+  kmPerLiter: number | null;
+  /** What is typed, as numbers (null while empty). */
+  odometerKm: number | null;
+  rangeKm: number | null;
+};
+
+export type RangeCompareView = {
+  /** "Último: 33.520 km" under the odometer field. */
+  hint: string | null;
+  errors: { odometer?: string; range?: string };
+  /** Both fields filled and valid: the reading can be saved. */
+  canSave: boolean;
+  /** The live result, one sentence per line. */
+  lines: string[];
+};
+
+/**
+ * "Comparar autonomia" (doc 02 §6.21, doc 03 §15): validates what is typed
+ * and compares it with the reference (the latest saved reading or full tank
+ * with a noted range), unless the tank was filled since.
+ */
+export function rangeCompareView(input: RangeCompareInput): RangeCompareView {
+  const reading = latestReading(input.readings);
+  let lastFillUp: FillUpPoint | null = null;
+  for (const point of input.fillUps) {
+    if (!lastFillUp || point.odometerKm > lastFillUp.odometerKm) {
+      lastFillUp = point;
+    }
+  }
+  // The highest odometer known: a new reading has to pass it.
+  const floor =
+    reading && (!lastFillUp || reading.odometerKm >= lastFillUp.odometerKm)
+      ? { odometerKm: reading.odometerKm, source: "reading" as const }
+      : lastFillUp
+        ? { odometerKm: lastFillUp.odometerKm, source: "fill_up" as const }
+        : null;
+  const hint = floor ? `Último: ${formatKm(floor.odometerKm)}` : null;
+
+  const errors: RangeCompareView["errors"] = {};
+  const odometer =
+    input.odometerKm === null ? null : Math.round(input.odometerKm);
+  const range = input.rangeKm === null ? null : Math.round(input.rangeKm);
+  if (odometer !== null) {
+    if (
+      input.initialOdometerKm !== null &&
+      odometer < input.initialOdometerKm
+    ) {
+      errors.odometer = `O odômetro não pode ser menor que o inicial do veículo (${formatKm(input.initialOdometerKm)}).`;
+    } else if (floor && odometer <= floor.odometerKm) {
+      errors.odometer =
+        floor.source === "reading"
+          ? `O odômetro precisa ser maior que o da leitura anterior (${formatKm(floor.odometerKm)}).`
+          : `O odômetro precisa ser maior que o do último abastecimento (${formatKm(floor.odometerKm)}).`;
+    }
+  }
+  if (
+    range !== null &&
+    (range < READING_RANGE_MIN_KM || range > RANGE_MAX_KM)
+  ) {
+    errors.range = READING_RANGE_ERROR;
+  }
+  const filled = odometer !== null && range !== null;
+  const valid = filled && !errors.odometer && !errors.range;
+  const view = { hint, errors, canSave: valid };
+  if (!filled || odometer === null || range === null) {
+    return { ...view, lines: [RANGE_COMPARE_PROMPT] };
+  }
+  // The field errors already say what is wrong; repeating the prompt would not.
+  if (!valid) return { ...view, lines: [] };
+
+  const found = rangeReference(input.fillUps, input.readings, odometer);
+  if (found.kind === "none") return { ...view, lines: [RANGE_COMPARE_NONE] };
+  if (found.kind === "refilled") {
+    return { ...view, lines: [RANGE_COMPARE_REFILLED] };
+  }
+  const reference = found.reference;
+  const result = compareRange(reference, {
+    odometerKm: odometer,
+    rangeKm: range,
+  });
+  const drop =
+    result.dropKm >= 0
+      ? `o painel baixou ${formatKm(result.dropKm)}`
+      : `o painel subiu ${formatKm(-result.dropKm)}`;
+  const lines = [
+    `Desde ${formatKm(reference.odometerKm)} (${shortDateLabel(reference.occurredOn)}), você rodou ${formatKm(result.drivenKm)} e ${drop}.`,
+    result.verdict === "accurate"
+      ? "O painel está acertando."
+      : `O painel está descontando ${formatPercentDelta(result.error)} a ${result.verdict === "over" ? "mais" : "menos"} do que você roda.`,
+  ];
+  const left =
+    lastFillUp?.fullTank && input.kmPerLiter !== null
+      ? estimateFuelLeft({
+          tankMl: input.tankMl,
+          kmPerLiter: input.kmPerLiter,
+          lastFullTankOdometerKm: lastFillUp.odometerKm,
+          nowOdometerKm: odometer,
+        })
+      : null;
+  if (left && input.kmPerLiter !== null) {
+    lines.push(
+      `Pelo seu consumo médio (${formatKmPerLiter(input.kmPerLiter)}), sobram cerca de ${formatLiters(left.litersMl, 0)} para ${formatKm(Math.round(left.km / 10) * 10)}.`,
+    );
+  }
+  return { ...view, lines };
 }
