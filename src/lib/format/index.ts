@@ -4,6 +4,7 @@
  */
 export * from "./date";
 export * from "./due-day";
+export * from "./fuel";
 export * from "./money";
 export * from "./number";
 export * from "./search";

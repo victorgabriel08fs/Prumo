@@ -12,6 +12,7 @@ export * from "./comparison";
 export * from "./compound";
 export * from "./dates";
 export * from "./forecast";
+export * from "./fuel";
 export * from "./goals";
 export * from "./impulse-patterns";
 export * from "./installments";
