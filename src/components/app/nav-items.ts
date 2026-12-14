@@ -1,4 +1,5 @@
 import {
+  Car,
   ChartColumn,
   House,
   type LucideIcon,
@@ -94,6 +95,17 @@ export const ASSISTANT_NAV: NavItem = {
   match: "/assistente",
   label: "Assistente",
   icon: Sprout,
+};
+
+/**
+ * Veículos (veiculos): in the sidebar after the Assistente; on phones from
+ * Ajustes › Organização and the "+" menu's "Abastecer".
+ */
+export const VEHICLES_NAV: NavItem = {
+  href: "/veiculos",
+  match: "/veiculos",
+  label: "Veículos",
+  icon: Car,
 };
 
 /** Administrators only: from Ajustes on phones, in the sidebar on desktop. */

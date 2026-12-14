@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftRight,
+  Fuel,
   ListChecks,
   type LucideIcon,
   NotebookPen,
@@ -41,6 +42,13 @@ const ASSISTANT_LINKS: readonly {
   },
 ];
 
+/** Veículos (flag `veiculos`): opens a new fill-up over /veiculos. */
+const VEHICLE_LINKS: readonly {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}[] = [{ href: "/veiculos?abastecer=1", label: "Abastecer", icon: Fuel }];
+
 const ITEM_CLASS =
   "flex h-11 cursor-pointer items-center gap-3 rounded-control px-3 text-body text-fg outline-none select-none data-[highlighted]:bg-surface-2";
 
@@ -52,15 +60,22 @@ const LONG_PRESS_SLOP = 10;
  * pen), right click or Shift+F10 opens it, anchored above the button and kept
  * inside the viewport. It is controlled, so a short tap still reaches the
  * button's own click. Non-modal: nothing behind it is hidden from assistive
- * technology, and the page keeps its landmarks.
+ * technology, and the page keeps its landmarks. The Assistente's shortcuts
+ * and "Abastecer" show with their flags.
  */
 export function QuickAddMenu({
   children,
   onOpenChange,
+  assistant = true,
+  vehicles = false,
 }: {
   /** The "+" button, the menu's anchor. */
   children: ReactNode;
   onOpenChange?: (open: boolean) => void;
+  /** assistente_pessoal: "Registrar humor", "Marcar hábito", diário. */
+  assistant?: boolean;
+  /** veiculos: "Abastecer". */
+  vehicles?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const openQuickAdd = useQuickAddStore((state) => state.openQuickAdd);
@@ -190,27 +205,63 @@ export function QuickAddMenu({
               {label}
             </DropdownMenu.Item>
           ))}
-          <DropdownMenu.Separator className="mx-1 my-1 h-px bg-border" />
-          <DropdownMenu.Label className="px-3 py-1 text-caption text-fg-3">
-            Assistente
-          </DropdownMenu.Label>
-          {ASSISTANT_LINKS.map(({ href, label, icon: Icon }) => (
-            <DropdownMenu.Item
-              key={href}
-              asChild
-              className={ITEM_CLASS}
-              onSelect={() => {
-                pending.current = "link";
-              }}
-            >
-              <Link href={href}>
-                <Icon aria-hidden="true" className="size-5 text-fg-2" />
-                {label}
-              </Link>
-            </DropdownMenu.Item>
-          ))}
+          {assistant ? (
+            <>
+              <DropdownMenu.Separator className="mx-1 my-1 h-px bg-border" />
+              <DropdownMenu.Label className="px-3 py-1 text-caption text-fg-3">
+                Assistente
+              </DropdownMenu.Label>
+              {ASSISTANT_LINKS.map((link) => (
+                <MenuLink
+                  key={link.href}
+                  {...link}
+                  onSelect={() => {
+                    pending.current = "link";
+                  }}
+                />
+              ))}
+            </>
+          ) : null}
+          {vehicles ? (
+            <>
+              <DropdownMenu.Separator className="mx-1 my-1 h-px bg-border" />
+              <DropdownMenu.Label className="px-3 py-1 text-caption text-fg-3">
+                Veículos
+              </DropdownMenu.Label>
+              {VEHICLE_LINKS.map((link) => (
+                <MenuLink
+                  key={link.href}
+                  {...link}
+                  onSelect={() => {
+                    pending.current = "link";
+                  }}
+                />
+              ))}
+            </>
+          ) : null}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+  );
+}
+
+function MenuLink({
+  href,
+  label,
+  icon: Icon,
+  onSelect,
+}: {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  onSelect: () => void;
+}) {
+  return (
+    <DropdownMenu.Item asChild className={ITEM_CLASS} onSelect={onSelect}>
+      <Link href={href}>
+        <Icon aria-hidden="true" className="size-5 text-fg-2" />
+        {label}
+      </Link>
+    </DropdownMenu.Item>
   );
 }

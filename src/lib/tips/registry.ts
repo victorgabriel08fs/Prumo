@@ -603,6 +603,21 @@ export const TIPS: readonly Tip[] = [
     icon: "target",
     link: { href: "/planejar/metas", label: "Ver metas" },
   },
+
+  // Novidades de 14/dez/2026 --------------------------------------------------
+  {
+    id: "novidade-veiculos",
+    kind: "novidade",
+    routes: [],
+    anchor: null,
+    title: "Consumo do seu carro",
+    body: "Registre os abastecimentos e veja quantos km ele faz por litro, quanto custa cada km e se a autonomia do painel acerta.",
+    since: "2026-12-14",
+    order: 35,
+    when: { flag: "veiculos" },
+    icon: "car",
+    link: { href: "/veiculos", label: "Ver veículos" },
+  },
 ];
 
 /** A screen shows at most this many tips in a row (doc 02 §6.2). */

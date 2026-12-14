@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarClock,
   CalendarRange,
+  Car,
   FileText,
   FileUp,
   History,
@@ -34,6 +35,7 @@ import { DataExportListItem } from "@/components/settings/data-export-list-item"
 import { DeleteAccountListItem } from "@/components/settings/delete-account-list-item";
 import { NewsBadge, TipsStateLabel } from "@/components/tips/news";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { vehiclesSettingsLine } from "@/components/vehicles/model";
 import { adminGatePath } from "@/lib/admin/second-factor";
 import { fullDateLabel } from "@/lib/format/date";
 import { localDayOf } from "@/lib/format/datetime";
@@ -49,6 +51,7 @@ import { sharingCounts } from "@/server/domain/sharing/groups";
 import { countActiveTags } from "@/server/domain/tags";
 import { getTipsOff } from "@/server/domain/tips";
 import { selfDeleteStatus, usersOverview } from "@/server/domain/users";
+import { vehicleCount } from "@/server/domain/vehicles";
 import { getFlags } from "@/server/flags";
 import packageJson from "../../../../package.json";
 
@@ -82,6 +85,7 @@ async function Settings() {
     admin,
     sharing,
     assistantConsent,
+    vehicles,
   ] = await Promise.all([
     getUserContext(user.id),
     listCategories(user.id),
@@ -104,6 +108,8 @@ async function Settings() {
       on.financas_compartilhadas ? sharingCounts(user.id) : null,
     ),
     getAssistantConsent(user.id),
+    // Veículos (veiculos): "2 veículos".
+    flagsRead.then((on) => (on.veiculos ? vehicleCount(user.id) : null)),
   ]);
   // The Assistente's consent shows while active even with the flag off, so
   // it can still be revoked.
@@ -226,6 +232,14 @@ async function Settings() {
                       .join(" · ")
               }
               href="/compartilhado"
+            />
+          ) : null}
+          {vehicles !== null ? (
+            <InsetListItem
+              icon={<Car />}
+              label="Veículos"
+              description={vehiclesSettingsLine(vehicles)}
+              href="/veiculos"
             />
           ) : null}
         </InsetList>
@@ -416,8 +430,9 @@ function SettingsSkeleton() {
       {/* Preferências: 36 + 3 × 52 + 2 hairlines = 194 */}
       <Skeleton className="h-48.5 rounded-2xl" />
       {/* Organização: 36 + 64 + 1 + 64 = 165. The "Compartilhado" row (+65)
-          only shows with financas_compartilhadas, and "Planejar" (+65) with
-          assistente_pessoal, both off by default: size for the default. */}
+          only shows with financas_compartilhadas, "Planejar" (+65) with
+          assistente_pessoal and "Veículos" (+65) with veiculos, all off by
+          default: size for the default. */}
       <Skeleton className="h-41.25 rounded-2xl" />
       {/* Dados, with importar_extrato on (the default): importar, exportar
           CSV, exportar tudo and excluir, 36 + 4 × 64 + 3 hairlines = 295 */}

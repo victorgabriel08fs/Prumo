@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  Car,
   ChartLine,
   ChevronRight,
   FileUp,
@@ -38,6 +39,7 @@ export type NewsEntry = {
 
 const ICONS: Record<TipIcon, ReactNode> = {
   bell: <Bell />,
+  car: <Car />,
   target: <Target />,
   chart: <ChartLine />,
   "file-up": <FileUp />,

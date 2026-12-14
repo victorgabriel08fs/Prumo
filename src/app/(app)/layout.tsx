@@ -16,6 +16,7 @@ import {
 } from "@/components/quick-add/quick-add-trigger";
 import { SharedNavItem } from "@/components/sharing/shared-nav-item";
 import { TipsLoader } from "@/components/tips/tips-loader";
+import { VehiclesNavItem } from "@/components/vehicles/vehicles-nav-item";
 import { getViewerFlags } from "@/server/dal";
 
 /**
@@ -74,6 +75,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     </Suspense>
   );
 
+  // "Veículos" in the sidebar (veiculos): decided on the server, in its own
+  // boundary.
+  const vehiclesItem = (
+    <Suspense fallback={null}>
+      <VehiclesNavItem />
+    </Suspense>
+  );
+
   return (
     <FlagsProvider flags={getViewerFlags()}>
       <div className="min-h-dvh lg:flex">
@@ -92,6 +101,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               noticesItem={noticesItem}
               sharedItem={sharedItem}
               assistantItem={assistantItem}
+              vehiclesItem={vehiclesItem}
             />
           }
         >
@@ -101,6 +111,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             noticesItem={noticesItem}
             sharedItem={sharedItem}
             assistantItem={assistantItem}
+            vehiclesItem={vehiclesItem}
           />
         </Suspense>
         <main

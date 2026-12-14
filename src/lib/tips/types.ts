@@ -19,6 +19,7 @@ export type TipRole = UserRole;
 /** Icon of a novidade in Ajustes › Novidades (mapped to Lucide there). */
 export type TipIcon =
   | "bell"
+  | "car"
   | "target"
   | "chart"
   | "file-up"
