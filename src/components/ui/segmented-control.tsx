@@ -44,6 +44,11 @@ type SegmentedControlProps = {
    * sidebar. The label stays the accessible name and the tooltip.
    */
   iconOnly?: boolean;
+  /**
+   * "content": each option takes the width of its label, for 4 options with a
+   * long one ("Transferência") on a 360px phone.
+   */
+  fit?: "equal" | "content";
   className?: string;
 };
 
@@ -54,6 +59,7 @@ export function SegmentedControl({
   onValueChange,
   ariaLabel,
   iconOnly = false,
+  fit = "equal",
   className,
 }: SegmentedControlProps) {
   const layoutId = `segmented-thumb-${useId()}`;
@@ -116,6 +122,7 @@ export function SegmentedControl({
             className={cn(
               segmentClass,
               iconOnly && "w-9 flex-none px-0",
+              fit === "content" && "flex-[1_1_auto] px-1.5",
               selected ? "text-fg" : "text-fg-2 hover:text-fg",
             )}
           >

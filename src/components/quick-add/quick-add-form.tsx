@@ -554,6 +554,7 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
         <SegmentedControl
           options={vehiclesOn ? [...KIND_OPTIONS, FUEL_OPTION] : KIND_OPTIONS}
           value={fuelChosen ? FUEL : kind}
+          fit={vehiclesOn ? "content" : "equal"}
           ariaLabel="Tipo de lançamento"
           onValueChange={(value) => {
             if (value === FUEL) {
