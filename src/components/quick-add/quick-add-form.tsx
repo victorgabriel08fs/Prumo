@@ -17,6 +17,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { uuidv7 } from "uuidv7";
+import { useFlag } from "@/components/flags/flags-provider";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DIALOG_QUERY, SheetContent } from "@/components/ui/sheet";
@@ -84,6 +85,10 @@ const KIND_OPTIONS = [
   { value: "transfer", label: "Transferência" },
 ] satisfies { value: EntryKind; label: string }[];
 
+/** Not an `EntryKind`: only chosen in the control, never saved in the draft. */
+const FUEL = "fuel";
+const FUEL_OPTION = { value: FUEL, label: "Abastecer" };
+
 const KIND_LABEL: Record<EntryKind, string> = {
   expense: "despesa",
   income: "receita",
@@ -130,6 +135,10 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
   const updateDraft = useQuickAddStore((state) => state.updateDraft);
   const resetDraft = useQuickAddStore((state) => state.resetDraft);
   const closeQuickAdd = useQuickAddStore((state) => state.closeQuickAdd);
+  // veiculos: "Abastecer" next to the kinds. Local UI state, reset on each opening.
+  const vehiclesOn = useFlag("veiculos");
+  const [fuel, setFuel] = useState(false);
+  const fuelChosen = vehiclesOn && fuel;
   const reopenWith = useQuickAddStore((state) => state.reopenWith);
   const dismissRestored = useQuickAddStore((state) => state.dismissRestored);
   const setKeepAdding = useQuickAddStore((state) => state.setKeepAdding);
@@ -164,6 +173,7 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
   useEffect(() => {
     if (openedAt === null) return;
     const current = useQuickAddStore.getState().draft;
+    setFuel(false);
     setKeypadVisible(true);
     setAmountError(null);
     setFormError(null);
@@ -262,7 +272,7 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
     const target = event.target as HTMLElement;
     // Keys typed in a nested picker (portaled elsewhere) are not for the amount.
     if (!event.currentTarget.contains(target)) return;
-    if (target.closest(TEXT_FIELDS)) return;
+    if (target.closest(TEXT_FIELDS) || fuelChosen) return;
     if (event.key === "Enter") {
       if (target.closest("button, a, [role='switch']")) return;
       event.preventDefault();
@@ -500,7 +510,17 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
   const amountMessage =
     amountError ?? (nothingTyped ? "Digite um valor" : null);
 
-  const footer = (
+  // A link, not router.push after closing: the sheet closes once the URL has
+  // changed (quick-add-sheet.tsx), so its back-to-close never steps over it.
+  const fuelFooter = (
+    <Button asChild size="lg" className="w-full">
+      <Link href="/veiculos?abastecer=1">Registrar abastecimento</Link>
+    </Button>
+  );
+
+  const footer = fuelChosen ? (
+    fuelFooter
+  ) : (
     <>
       {keypadShown && (docked || !isPhone) ? (
         <Keypad onKey={pressKey} className="pointer-fine:hidden" />
@@ -532,26 +552,33 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
       {/* Kept above a stuck footer (SheetContent `stickyFooter`). */}
       <div data-sheet-keep="" className="flex flex-col gap-4">
         <SegmentedControl
-          options={KIND_OPTIONS}
-          value={kind}
+          options={vehiclesOn ? [...KIND_OPTIONS, FUEL_OPTION] : KIND_OPTIONS}
+          value={fuelChosen ? FUEL : kind}
           ariaLabel="Tipo de lançamento"
           onValueChange={(value) => {
-            if (isEntryKind(value)) edit({ kind: value });
+            if (value === FUEL) {
+              setFuel(true);
+            } else if (isEntryKind(value)) {
+              setFuel(false);
+              edit({ kind: value });
+            }
           }}
         />
-        <AmountDisplay
-          ref={amountRef}
-          expression={draft.expression}
-          kind={kind}
-          message={amountMessage}
-          messageTone={amountError ? "error" : "hint"}
-          messageId={amountMessageId}
-          shakeSignal={shakeSignal}
-          active={keypadVisible}
-          onActivate={activateAmount}
-        />
+        {fuelChosen ? null : (
+          <AmountDisplay
+            ref={amountRef}
+            expression={draft.expression}
+            kind={kind}
+            message={amountMessage}
+            messageTone={amountError ? "error" : "hint"}
+            messageId={amountMessageId}
+            shakeSignal={shakeSignal}
+            active={keypadVisible}
+            onActivate={activateAmount}
+          />
+        )}
       </div>
-      {keypadShown && isPhone && !docked ? (
+      {keypadShown && isPhone && !docked && !fuelChosen ? (
         <Keypad onKey={pressKey} className="pointer-fine:hidden" />
       ) : null}
     </>
@@ -605,11 +632,15 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
         </div>
       ) : null}
 
-      {data.textEntry && kind !== "transfer" && !noAccounts ? (
+      {data.textEntry && kind !== "transfer" && !noAccounts && !fuelChosen ? (
         <TextEntryField kind={kind} onResult={applyText} />
       ) : null}
 
-      {noAccounts ? (
+      {fuelChosen ? (
+        <p className="text-body text-fg-2">
+          Abastecimento tem litros, odômetro e consumo do carro.
+        </p>
+      ) : noAccounts ? (
         <NoAccounts />
       ) : (
         <>

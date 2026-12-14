@@ -271,6 +271,11 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Abastecer na Nova transação (versão 0.31.1) — 14/12/2026
+
+- [x] Com a flag `veiculos`, a Nova transação ganha a opção "Abastecer" depois de Transferência. Escolher mostra "Abastecimento tem litros, odômetro e consumo do carro." e o botão "Registrar abastecimento", que fecha a folha e abre o novo abastecimento (`/veiculos?abastecer=1`); nada muda sem a flag.
+- [x] Teste: `e2e/veiculos.spec.ts` (escolher Abastecer, sem rolagem lateral a 360 px, botão abre a folha de abastecimento).
+
 ### Comparativo de autonomia e campo de data no iPhone (versão 0.31.0) — 14/12/2026
 
 - [x] "Comparar autonomia" no detalhe do veículo (botão "Comparar agora" no card "Precisão da autonomia"): odômetro e autonomia do painel agora contra a leitura anterior, ao vivo e sem salvar; "Salvar leitura" guarda (tabela `range_readings`, migração 0035, no "Exportar todos os dados" e apagada com o veículo), com Desfazer, e as 5 últimas leituras ficam listadas, cada uma com excluir. Fórmula em docs/03 §15.4.1 (`rangeReference`, `compareRange`, `estimateFuelLeft`); tela em docs/02 §6.21.
