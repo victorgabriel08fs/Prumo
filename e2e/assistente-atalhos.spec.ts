@@ -104,6 +104,7 @@ test.describe("Ana, com a flag e a autorização", () => {
       "Registrar humor",
       "Marcar hábito",
       "Escrever no diário",
+      "Abastecer",
     ]);
     const box = await menu(page).boundingBox();
     expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
@@ -170,7 +171,11 @@ test.describe("Ana, com a flag e a autorização", () => {
     await openByRightClick(page);
     await menu(page).getByRole("menuitem", { name: "Registrar humor" }).click();
     await expect(page).toHaveURL(/\/assistente#humor-hoje$/);
-    const mood = page.getByText("Como você está hoje?");
+    // The Início the person came from may stay mounted, hidden, with its own
+    // mood card: only the visible one counts.
+    const mood = page
+      .getByText("Como você está hoje?")
+      .filter({ visible: true });
     await expect(mood).toBeVisible({ timeout: 30_000 });
     await expect(async () => {
       const top = (await mood.boundingBox())?.y ?? -1;

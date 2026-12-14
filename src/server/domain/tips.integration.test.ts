@@ -48,6 +48,7 @@ const VIEWER: TipViewer = {
     entrar_com_google: false,
     assistente_pessoal: false,
     bloqueio_inatividade: false,
+    veiculos: false,
   },
 };
 
@@ -83,6 +84,7 @@ describe("tips per user", () => {
         entrar_com_google: false,
         assistente_pessoal: false,
         bloqueio_inatividade: false,
+        veiculos: false,
       },
     });
     expect(admin.context.role).toBe("admin");

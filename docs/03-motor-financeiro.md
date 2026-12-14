@@ -742,3 +742,77 @@ net = pago − parte + acertos enviados − acertos recebidos
 `pago` é a soma das despesas que a pessoa pagou; `parte`, a soma das partes dela; um acerto de A para B (A pagou B fora do app) soma ao net de A e subtrai do de B. Net positivo: o grupo deve a essa pessoa. `Σ net = 0` sempre. `netFromTotals` calcula a partir dos totais agrupados (3 consultas com GROUP BY); `groupBalances` é a versão expandida, usada nos testes para conferir a primeira.
 
 `settleUpPlan(nets)`, guloso: o maior devedor paga ao maior credor o menor dos dois valores, e repete até zerar. Resulta em no máximo n − 1 pagamentos. Com 2 pessoas é um só ("Bruno te deve R$ 120,00"). `settleUp` só aceita acertar a transferência que o plano manda entre as duas pessoas (confere `expectedCents` dentro da transação) e até o valor da dívida; o acerto parcial vale.
+
+## 15. Combustível e veículos
+
+Código: `src/lib/finance/fuel.ts` (puro; exportado por `src/lib/finance/index.ts`). A tela e as ações só chamam estas funções (doc 02 §6.21). Dinheiro em centavos inteiros, litros em **ml** inteiros, distâncias em km inteiros e o preço por litro em **milésimos de real** ("millis": R$ 5,899 = 5899). `Math.round` só em valores positivos.
+
+### 15.1 Trechos de consumo
+
+Um abastecimento é um ponto `{ data, odômetro, ml, centavos, combustível, tanque cheio, faltou registrar, autonomia do painel }`, em ordem de (data, odômetro). O consumo só se mede **entre dois tanques cheios**:
+
+```
+âncora = nenhuma
+para cada ponto, em ordem:
+  se "faltou registrar o anterior": zera o acumulado; âncora = este ponto se for cheio, senão nenhuma
+  senão, sem âncora: um tanque cheio vira âncora; um parcial é ignorado
+  senão: acumula ml, centavos e combustível; se for cheio, fecha o trecho
+    distância = odômetro − odômetro da âncora
+    litros    = acumulado, parciais e este tanque cheio incluídos
+    km/l      = distância · 1000 / ml
+    e este ponto vira a nova âncora
+trechos com distância ≤ 0 ou litros ≤ 0 são descartados
+```
+
+Os abastecimentos antes do primeiro tanque cheio e os de um trecho sem registro ficam fora do consumo, mas entram no gasto por mês e no preço médio.
+
+### 15.2 Médias
+
+```
+consumo médio  = Σ distância · 1000 / Σ ml      (nunca a média dos km/l de cada trecho)
+custo por km   = Σ centavos / Σ distância        (centavos por km, sem arredondar)
+```
+
+`averageKmPerLiter(trechos, combustível?)`: com combustível, só os trechos feitos só com ele (um flex que misturou os dois entra apenas na média geral). Sem trechos, `null`.
+
+`monthlySpend` soma centavos e ml por mês do calendário ("AAAA-MM") e conta os abastecimentos; `averagePricePerLiterMillis` é ponderado (Σ centavos · 10 000 / Σ ml, arredondado).
+
+### 15.3 Preço, litros e total
+
+```
+preço (millis) = round(centavos · 10 000 / ml)
+total (centavos) = round(ml · millis / 10 000)
+ml = round(centavos · 10 000 / millis)
+```
+
+Dois dos três campos determinam o terceiro. Como o preço guarda só três casas, `total → preço → total` erra no máximo **1 centavo** e `ml → preço → ml`, no máximo `1 + ml / 20 000` ml (teste de propriedade).
+
+### 15.4 Precisão da autonomia do painel
+
+Para cada tanque cheio com autonomia anotada que **abre** um trecho medido (o seguinte fecha), com a capacidade do tanque `T` (ml):
+
+```
+km reais = km/l do trecho · T / 1000
+erro     = (autonomia do painel − km reais) / km reais      (positivo: o painel promete mais do que o carro roda)
+```
+
+`erro médio` é a média com sinal; `erro médio absoluto`, a de |erro|. Sem capacidade do tanque, não há leituras. Texto: |erro médio| < 1% é "O painel acerta".
+
+### 15.5 Calculadoras
+
+- **Viagem**: `litros = distância · (2 se ida e volta) / km/l`, em ml (`round`); `total = totalFromPrice(ml, preço)`.
+- **Etanol ou gasolina**: `razão = preço do etanol / preço da gasolina`. Com o consumo dos dois medido, o limiar é `km/l etanol / km/l gasolina` e se compara também o custo por km; sem isso, a regra dos 70%. `razão < limiar` → etanol compensa; `>` → gasolina; igual → empate.
+
+### 15.6 Ordem do odômetro
+
+`checkOdometer(existentes, candidato, odômetro inicial)` recusa: `below_initial` (menor que o inicial do veículo), `duplicate` (o mesmo odômetro), `not_after_previous` (não é maior que o do abastecimento de data anterior mais alto) e `not_before_next` (não é menor que o do de data posterior mais baixo). Abastecimentos do mesmo dia só precisam de odômetros diferentes: valem na ordem do odômetro. Ao editar, o próprio abastecimento é ignorado. O servidor confere na transação, com o veículo travado (`FOR UPDATE`) e um índice único `(vehicle_id, odometer_km)` como rede de segurança.
+
+### 15.7 Caso de referência (testes em `fuel.test.ts`)
+
+| Abastecimento | Odômetro | Litros | Valor | Tanque |
+|---|---|---|---|---|
+| A | 10.000 | 40 | R$ 236,00 | cheio, painel 560 km |
+| B | 10.200 | 20 | R$ 118,00 | parcial |
+| C | 10.420 | 15 | R$ 88,50 | cheio |
+
+Trecho A → C: 420 km / 35 l = **12,0 km/l**; custo 20 650 ¢ / 420 km = **49,17 ¢/km**; preço médio **5900** millis; com tanque de 44 l, autonomia real 12 · 44 = 528 km e erro (560 − 528) / 528 = **+6,06%**. Viagem de 300 km a 12 km/l e R$ 5,899/l: 25 000 ml e **R$ 147,48**. Etanol 4,090 × gasolina 5,890: razão 0,6944 → etanol (regra dos 70%); com 8,5 e 12 km/l medidos, limiar 0,7083 → etanol.

@@ -349,6 +349,9 @@ erDiagram
   SHARED_EXPENSE ||--|{ SHARED_EXPENSE_SHARE : "parte de cada um"
   SHARE_MEMBER ||--o{ SHARED_EXPENSE : paga
   TRANSACTION |o--o| SHARED_EXPENSE : "origem (só a criadora segue)"
+  USER ||--o{ VEHICLE : possui
+  VEHICLE ||--o{ FUEL_FILL_UP : abastece
+  TRANSACTION |o--o| FUEL_FILL_UP : "lançamento opcional (set null)"
 ```
 
 ### 6.3 DDL de referência (PostgreSQL 16+)
@@ -1034,6 +1037,42 @@ create table shared_box_entries (  -- + guardar, - resgatar; só o que a pessoa 
   deleted_at         timestamptz
 );
 create index shared_box_entries_box_date_idx on shared_box_entries (box_id, occurred_on);
+
+-- Veículos e combustível (flag veiculos; migração 0034_veiculos). Valores em centavos, ml e km inteiros;
+-- o preço por litro é derivado (milésimos de real), nunca guardado. No export; apagados com a conta.
+create table vehicles (
+  id                  uuid primary key,
+  user_id             text not null references "user"(id) on delete cascade,
+  name                text not null check (char_length(name) between 1 and 40),
+  kind                text not null default 'car' check (kind in ('car','motorcycle')),
+  fuel                text not null check (fuel in ('flex','gasoline','ethanol','diesel')),
+  tank_ml             integer check (tank_ml is null or tank_ml between 1000 and 500000),
+  initial_odometer_km integer check (initial_odometer_km is null or initial_odometer_km >= 0),  -- piso do odômetro de cada abastecimento
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now()
+);
+create index vehicles_user_idx on vehicles (user_id);
+
+create table fuel_fill_ups (       -- um abastecimento; id gerado no cliente (idempotência)
+  id                 uuid primary key,
+  user_id            text not null references "user"(id) on delete cascade,
+  vehicle_id         uuid not null references vehicles(id) on delete cascade,
+  occurred_on        date not null,                 -- nunca no futuro
+  odometer_km        integer not null check (odometer_km >= 0),
+  liters_ml          integer not null check (liters_ml between 1 and 500000),
+  total_cents        bigint not null check (total_cents > 0),
+  fuel               text not null check (fuel in ('gasoline','ethanol','diesel')),  -- um dos combustíveis do veículo (flex: gasolina ou etanol)
+  full_tank          boolean not null default true,       -- o consumo é medido entre dois tanques cheios
+  missed_previous    boolean not null default false,      -- "faltou registrar o anterior": o trecho até aqui fica fora do consumo
+  dashboard_range_km integer check (dashboard_range_km is null or dashboard_range_km between 1 and 3000),  -- só com tanque cheio
+  transaction_id     uuid references transactions(id) on delete set null,  -- despesa lançada ou ligada (a limpeza definitiva só anula o vínculo)
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index fuel_fill_ups_vehicle_date_idx on fuel_fill_ups (vehicle_id, occurred_on, odometer_km);
+create unique index fuel_fill_ups_vehicle_odometer_key on fuel_fill_ups (vehicle_id, odometer_km);   -- ordem do odômetro, também sob concorrência
+create unique index fuel_fill_ups_transaction_key on fuel_fill_ups (transaction_id) where transaction_id is not null;  -- um lançamento, um abastecimento
+create index fuel_fill_ups_user_idx on fuel_fill_ups (user_id);
 ```
 
 ### 6.4 Exemplo de schema Drizzle (convenção)
@@ -1205,6 +1244,7 @@ export const requireUser = cache(async () => {
 | Simulador | `saveSimulation`, `deleteSimulation` | |
 | Importação | `parseImport(importId)`, `confirmImport(importId, rows)` | |
 | Ajustes | `updateSettings`, `subscribePush`, `unsubscribePush`, `syncPushDevice`, `sendTestPush` | as de push atrás da flag `notificacoes_push` (desligar e sincronizar o aparelho funcionam sempre); o teste vai só para este aparelho, no máximo 3 por minuto |
+| Veículos | `createVehicle`, `updateVehicle`, `deleteVehicle`, `createFillUp`, `updateFillUp`, `deleteFillUp`, `restoreFillUp` (o Desfazer da exclusão), `fillUpCandidates` (só leitura) | atrás da flag `veiculos` (`vehiclesAction` = `flaggedAction`); veículo e abastecimento conferidos pelo `user_id` da sessão, assim como a conta, a categoria e o lançamento recebidos; cada escrita trava o veículo (`FOR UPDATE`) e confere o odômetro na mesma transação; "Lançar agora" cria a despesa na mesma transação (`insertTransaction`); só `refresh()`, sem tags |
 | Compartilhado | `createGroup`, `inviteToGroup`, `respondToInvite`, `leaveGroup`, `removeMember`, `renameGroup`, `setDefaultSplit`, `addSharedExpenses` (1 a 100 itens), `updateSharedExpense`, `deleteSharedExpense` / `restoreSharedExpense`, `settleUp`, `undoSettlement`, `refreshFromSource`, e as da caixinha: `createBox`, `updateBox`, `archiveBox`, `setMyPlan`, `setTargetWeights`, `contribute`, `withdraw`, `undoEntry` | atrás da flag `financas_compartilhadas` (`flaggedAction`); membro ativo conferido na transação (`requireActiveMember`); a divisão é refeita no servidor (`splitExpense`); o push sai depois do commit (`after`) e cada action termina com `refresh()`; limites de convite por pessoa (§11.11) |
 | Dados | `deleteOwnAccount({ confirmEmail })`, `recentSignIn()`; `deleteAllData(confirmation)` (futura) | exportar é a rota `GET /api/export/data` (§7.3), sem action. Exportar e excluir exigem login recente (feito há no máximo 15 min, medido por `session.createdAt`). Excluir pede o e-mail da conta, apaga o acesso e todos os dados (cascata de §11.8) e registra `user.self_deleted`; o dono e o último administrador ativo não se excluem. `deleteAllData` (mantém o acesso e volta ao onboarding) ainda não existe |
 
@@ -1520,7 +1560,7 @@ Preservar os dados também é não perdê-los.
 - **Canal do titular**: `PRIVACY_CONTACT_EMAIL`, mostrado nas duas páginas (lido no build); resposta em até 15 dias (art. 19, II). Incidente com risco relevante: comunicar a ANPD e os titulares (art. 48) no prazo da regulamentação.
 - **Minimização**: só o necessário (nome, e-mail de login, dados financeiros digitados). **Sem CPF**. O painel de administração mostra conta, papel, status e último acesso (data, aparelho e navegador da sessão mais recente), nunca valores.
 - **Excluir uma conta** (pela própria pessoa em Ajustes › Dados, ou pelo administrador no painel): apaga a conta e todas as finanças dela de uma vez — toda tabela com `user_id` referencia o usuário com `ON DELETE CASCADE` (um teste de integração confere todas pelo catálogo). Ficam só as entradas da auditoria, com nome e e-mail como retrato. A exceção é `share_members.user_id`, a única chave para `user` sem cascade (`ON DELETE SET NULL`): no grupo ficam o nome e o histórico ("Bruno (conta excluída)") e os convites pendentes dela são apagados; a redefinição de acesso pelo painel não mexe nos grupos (§11.11). A própria pessoa precisa de login recente (15 min) e digitar o e-mail da conta; a conta do dono e a do último administrador ativo não se excluem sozinhas. "Apagar todos os dados", quando existir, sai de todos os grupos antes.
-- **Exportar meus dados** (backup sob demanda, Ajustes › Dados): ZIP com `prumo-dados.json` (tudo da pessoa; de um grupo, só o nome dela e as despesas em que tem parte), `lancamentos.csv` e `LEIA-ME.txt`, gerado na hora e baixado direto da resposta de `GET /api/export/data` (sem arquivo guardado, sem link de 24 h). Exige login recente (15 min), cabeçalho `X-Requested-With`, no máximo 3 por 10 minutos e 4 MB; nunca inclui senha, tokens, chaves de passkey nem endpoints de push. A auditoria registra `data.exported` sem conteúdo.
+- **Exportar meus dados** (backup sob demanda, Ajustes › Dados): ZIP com `prumo-dados.json` (tudo da pessoa; de um grupo, só o nome dela e as despesas em que tem parte), `lancamentos.csv` e `LEIA-ME.txt` (os veículos e abastecimentos vão em `vehicles`, sem `user_id`, com a flag ligada ou não), gerado na hora e baixado direto da resposta de `GET /api/export/data` (sem arquivo guardado, sem link de 24 h). Exige login recente (15 min), cabeçalho `X-Requested-With`, no máximo 3 por 10 minutos e 4 MB; nunca inclui senha, tokens, chaves de passkey nem endpoints de push. A auditoria registra `data.exported` sem conteúdo.
 - **Apagar todos os dados** (conveniência para recomeçar do zero): confirmação forte (digitar "apagar") + sessão recente; apaga dados financeiros e anexos, mantém o acesso (usuário, senha, passkeys) e volta ao onboarding. O que foi apagado continua nos backups (§11.7) até sair da janela de retenção.
 - Criptografia em trânsito (TLS) e em repouso (Neon). Sem analytics de produto: as métricas de hábito saem do próprio banco (§13); o Speed Insights mede só desempenho e o Web Analytics só visualizações de página, sem cookies.
 
@@ -1555,6 +1595,7 @@ As flags existem no código (`src/lib/flags/registry.ts`: chave `snake_case`, r�
 - **Sexta flag**: `financas_compartilhadas` (desligada por padrão; 12/11/2026). Desligada, a tela Compartilhado e `/compartilhado/[grupo]` respondem com a página 404, o bloco do Início, o item da barra lateral, a linha de Ajustes › Organização e o "Dividir" do Extrato somem, os avisos de grupo não aparecem no sino nem no push e as actions recusam com "O compartilhamento não está disponível."; os grupos ficam guardados. Vale também para a caixinha compartilhada (tarefa 9).
 - **Sétima flag**: `lancamento_por_texto` (desligada por padrão; 14/11/2026). Desligada, `QuickAddLoader` não passa `textEntry`, o campo some e `interpretEntryTextAction` (`flaggedAction`) responde `TEXT_ENTRY_OFF`. Sem migração e sem cache. O parser é puro (`src/lib/entry-text`); `interpretEntryText` (`src/server/domain/entry-text.ts`) lê as contas ativas da pessoa, sugere a categoria com `loadCategorySuggester` (`category-suggest.ts`, o mesmo da importação: regra, histórico igual, parecido) e chama `ensureTag` em sequência para cada `#etiqueta` (cria ou restaura; no limite de 100 devolve aviso). O cliente não envia ids; o texto nunca é logado. Aprendizado (versão 0.7.0): `createEntryAction` aceita `suggestedCategoryId` (a categoria que o "Preencher" pôs) e só o repassa com a flag ligada para a pessoa (lida fora da transação). `createTransaction` chama `learnCategoryRule` (`category-rules.ts`) no mesmo `db.transaction`, só com `tx`, uma vez por criação (o replay idempotente não aprende). Pattern = `descriptionKey` da descrição, com 3 letras ou mais e ao menos uma palavra significativa ("pix" e números não viram regra). Salvou com outra categoria: grava ou troca a regra (`hits` 1; mesma categoria, `hits + 1`); salvou com a sugerida: `hits + 1` se a regra existir. `account_id` fica nulo. Limite de 500 regras por pessoa; ao passar, saem as de `updated_at` mais antigo. O sugestor segue a ordem regra exata, histórico igual, regra contida, parecido.
 - **Oitava flag**: `bloqueio_inatividade` (desligada por padrão; v0.18.0). Desligada, nada bloqueia, a camada e o card "Bloqueio automático" somem e `setIdleLockMinutesAction` e `setPinAction` recusam, o desbloqueio por PIN responde `active`, "Nunca" (0) nunca bloqueia e remover o PIN segue possível; o servidor segue gravando `last_active_at` (§11.3). A política vem de `getIdleLockPolicy`, lida no DAL e no hook do Better Auth.
+- **Nona flag**: `veiculos` (desligada por padrão; v0.30.0, 14/12/2026). Desligada, a área `/veiculos` e `/veiculos/[veiculo]` respondem com a página 404, o item da barra lateral, a linha de Ajustes › Organização, o "Abastecer" do menu ao segurar o "+" e a novidade somem, e as actions (`vehiclesAction`) recusam com "Veículos não estão disponíveis."; os veículos e abastecimentos ficam guardados e continuam no "Exportar todos os dados". Independe de `assistente_pessoal` e do consentimento dele. Tabelas `vehicles` e `fuel_fill_ups` (§6.3); sem cache, sem cron e sem variável de ambiente. Cálculos em `src/lib/finance/fuel.ts` (doc 03 §15). Testes: `src/server/domain/vehicles.integration.test.ts`, `src/server/vehicles-actions.integration.test.ts`, `src/server/account-data.integration.test.ts` e `e2e/veiculos.spec.ts`.
 - **Dicas e novidades**: uma dica ou novidade sobre uma funcionalidade atrás de flag declara `when: { flag }` (doc 02 §6.16) e só chega a quem tem a flag ligada, para nenhum balão ou link levar a uma tela recusada.
 
 ---

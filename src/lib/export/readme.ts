@@ -15,7 +15,7 @@ export function dataReadme(
     "",
     `${ARCHIVE_FILES.json}: tudo o que está na sua conta (valores em centavos: 6450 = R$ 64,50).`,
     `${ARCHIVE_FILES.csv}: os lançamentos, para abrir no Excel.`,
-    "No JSON, “access” lista as passkeys, os aparelhos com notificações e as sessões que entraram na conta (com o IP de cada uma), e “adminActivity” a atividade registrada nela. “sharing” traz os grupos do Compartilhado, com o nome das pessoas e só as despesas, acertos e caixinhas em que você participa.",
+    "No JSON, “access” lista as passkeys, os aparelhos com notificações e as sessões que entraram na conta (com o IP de cada uma), e “adminActivity” a atividade registrada nela. “sharing” traz os grupos do Compartilhado, com o nome das pessoas e só as despesas, acertos e caixinhas em que você participa. “vehicles” traz seus veículos e abastecimentos.",
     ...(assistant
       ? [
           "“assistant” traz o que você registrou no Assistente: humor, sono e energia, hábitos, metas pessoais, diário e foco da semana, os gastos que você marcou como impulso ou não, os avisos que você ligou e a data em que você autorizou.",

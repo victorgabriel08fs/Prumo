@@ -239,6 +239,13 @@
       "when": 1796765391380,
       "tag": "0033_bloqueio_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797278898950,
+      "tag": "0034_veiculos",
+      "breakpoints": true
     }
   ]
 }

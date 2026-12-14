@@ -131,3 +131,19 @@ describe("novidade-lancamento-por-texto", () => {
     expect(TIP_FLAG_KEYS).toContain("lancamento_por_texto");
   });
 });
+
+describe("novidade-veiculos", () => {
+  const tip = TIPS.find((entry) => entry.id === "novidade-veiculos");
+
+  it("is gated by the flag, links to /veiculos and fits the title limit", () => {
+    expect(tip?.kind).toBe("novidade");
+    expect(tip?.when).toEqual({ flag: "veiculos" });
+    expect(tip?.routes).toEqual([]);
+    expect(tip?.anchor).toBeNull();
+    expect(tip?.since).toBe("2026-12-14");
+    expect(tip?.link?.href).toBe("/veiculos");
+    expect(tip?.icon).toBe("car");
+    expect((tip?.title ?? "").length).toBeLessThanOrEqual(32);
+    expect(TIP_FLAG_KEYS).toContain("veiculos");
+  });
+});

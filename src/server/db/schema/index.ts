@@ -24,4 +24,5 @@ export * from "./system";
 export * from "./tips";
 export * from "./transactions";
 export * from "./types";
+export * from "./vehicles";
 export * from "./weekly-focus";

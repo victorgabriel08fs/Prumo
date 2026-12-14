@@ -18,6 +18,7 @@ import {
   PRIMARY_NAV,
   SETTINGS_NAV,
   SHARED_NAV,
+  VEHICLES_NAV,
 } from "./nav-items";
 import { ThemeSwitcher } from "./theme-switcher";
 
@@ -53,6 +54,11 @@ type SideNavProps = {
    * Compartilhado.
    */
   assistantItem?: ReactNode;
+  /**
+   * "Veículos", decided on the server (veiculos): a <VehiclesSideNavLink>
+   * inside its own <Suspense>, or nothing. Right after the Assistente.
+   */
+  vehiclesItem?: ReactNode;
 };
 
 /**
@@ -67,6 +73,7 @@ export function SideNav({
   noticesItem,
   sharedItem,
   assistantItem,
+  vehiclesItem,
 }: SideNavProps) {
   return (
     <SideNavView
@@ -76,6 +83,7 @@ export function SideNav({
       noticesItem={noticesItem}
       sharedItem={sharedItem}
       assistantItem={assistantItem}
+      vehiclesItem={vehiclesItem}
     />
   );
 }
@@ -98,6 +106,11 @@ export function AssistantSideNavLink() {
   return <SideNavLink item={ASSISTANT_NAV} pathname={usePathname()} />;
 }
 
+/** "Veículos" for the sidebar's vehicles slot (see AdminSideNavLink). */
+export function VehiclesSideNavLink() {
+  return <SideNavLink item={VEHICLES_NAV} pathname={usePathname()} />;
+}
+
 export function SideNavView({
   pathname,
   addButton,
@@ -105,6 +118,7 @@ export function SideNavView({
   noticesItem,
   sharedItem,
   assistantItem,
+  vehiclesItem,
 }: SideNavProps & { pathname: string | null }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-62 shrink-0 flex-col border-r border-border bg-surface px-3 pt-6 pb-4 lg:flex">
@@ -123,6 +137,7 @@ export function SideNavView({
           ))}
           {sharedItem}
           {assistantItem}
+          {vehiclesItem}
         </ul>
         {/* Apart from Ajustes: when Administração arrives (it is decided on the
             server), nothing below it moves (§4.5). */}

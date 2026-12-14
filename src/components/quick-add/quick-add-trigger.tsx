@@ -23,8 +23,8 @@ const preload = {
 
 /**
  * The "+" of the tab bar (doc 02 §4.2). Anchor of the quick-add tip. With
- * `assistente_pessoal`, holding it (or right click, Shift+F10) opens a menu;
- * a short tap still opens the sheet. The flag arrives after the static shell,
+ * `assistente_pessoal` or `veiculos`, holding it (or right click, Shift+F10)
+ * opens a menu; a short tap still opens the sheet. The flag arrives after the static shell,
  * so the plain button (identical to the menu's trigger) shows until then.
  */
 export function QuickAddFab() {
@@ -36,8 +36,13 @@ export function QuickAddFab() {
 }
 
 function FabWithMenu() {
-  const menu = useFlag("assistente_pessoal");
-  return menu ? <MenuFab /> : <PlainFab />;
+  const assistant = useFlag("assistente_pessoal");
+  const vehicles = useFlag("veiculos");
+  return assistant || vehicles ? (
+    <MenuFab assistant={assistant} vehicles={vehicles} />
+  ) : (
+    <PlainFab />
+  );
 }
 
 function PlainFab() {
@@ -55,11 +60,19 @@ function PlainFab() {
 /** Ignored right after the menu opens: the release of a long press can click. */
 const GHOST_CLICK_MS = 600;
 
-function MenuFab() {
+function MenuFab({
+  assistant,
+  vehicles,
+}: {
+  assistant: boolean;
+  vehicles: boolean;
+}) {
   const openQuickAdd = useQuickAddStore((state) => state.openQuickAdd);
   const openedAt = useRef(Number.NEGATIVE_INFINITY);
   return (
     <QuickAddMenu
+      assistant={assistant}
+      vehicles={vehicles}
       onOpenChange={(open) => {
         if (open) openedAt.current = performance.now();
       }}

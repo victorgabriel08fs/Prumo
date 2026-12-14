@@ -31,6 +31,7 @@ describe("useFlag", () => {
       entrar_com_google: false,
       assistente_pessoal: false,
       bloqueio_inatividade: false,
+      veiculos: false,
     };
     expect(
       renderToStaticMarkup(
@@ -53,6 +54,7 @@ describe("useFlag", () => {
       entrar_com_google: false,
       assistente_pessoal: false,
       bloqueio_inatividade: false,
+      veiculos: false,
     });
     const html = await prerenderToString(
       <FlagsProvider flags={flags}>

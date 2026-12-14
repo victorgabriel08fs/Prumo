@@ -152,6 +152,21 @@ export async function createTransaction(
   ctx: UserContext,
   input: TransactionInput,
 ): Promise<{ ids: string[] }> {
+  return db.transaction((tx) => insertTransaction(tx, ctx, input));
+}
+
+/**
+ * The rows of a new entry (installments and occurrences included), inside
+ * the caller's transaction (only `tx` from here on): checks the amount, the
+ * account, category and tags, and a resubmitted client id returns the rows it
+ * already created. Used by createTransaction and by a fill-up that launches
+ * its expense in the same transaction.
+ */
+export async function insertTransaction(
+  tx: Executor,
+  ctx: UserContext,
+  input: TransactionInput,
+): Promise<{ ids: string[] }> {
   assertAmount(input.amountCents);
   const date = parse(input.occurredOn);
   const installments = input.installments ?? 1;
@@ -162,173 +177,161 @@ export async function createTransaction(
     throw new DomainError("Escolha parcelar ou repetir, não os dois.");
   }
 
-  return db.transaction(async (tx) => {
-    if (input.id) {
-      const replay = await idsCreatedWith(tx, ctx, input.id);
-      if (replay) return { ids: replay };
-    }
+  if (input.id) {
+    const replay = await idsCreatedWith(tx, ctx, input.id);
+    if (replay) return { ids: replay };
+  }
 
-    const account = await requireAccount(tx, ctx.userId, input.accountId);
-    const category = input.categoryId
-      ? await requireCategory(tx, ctx.userId, input.categoryId, input.kind)
+  const account = await requireAccount(tx, ctx.userId, input.accountId);
+  const category = input.categoryId
+    ? await requireCategory(tx, ctx.userId, input.categoryId, input.kind)
+    : null;
+  const tagIds = input.tagIds?.length
+    ? await requireTagsForLink(tx, ctx.userId, input.tagIds)
+    : [];
+  const description =
+    input.description?.trim() ||
+    category?.name ||
+    (input.kind === "expense" ? "Despesa" : "Receita");
+  const signed =
+    input.kind === "expense" ? -input.amountCents : input.amountCents;
+  const base = {
+    userId: ctx.userId,
+    accountId: account.id,
+    categoryId: category?.id ?? null,
+    kind: input.kind as TxnKind,
+    description,
+    notes: input.notes?.trim() || null,
+  };
+  const invoiceForDate = async (d: LocalDate) =>
+    account.cycle
+      ? ensureInvoice(tx, ctx.userId, account.id, invoiceFor(d, account.cycle))
       : null;
-    const tagIds = input.tagIds?.length
-      ? await requireTagsForLink(tx, ctx.userId, input.tagIds)
-      : [];
-    const description =
-      input.description?.trim() ||
-      category?.name ||
-      (input.kind === "expense" ? "Despesa" : "Receita");
-    const signed =
-      input.kind === "expense" ? -input.amountCents : input.amountCents;
-    const base = {
+  const rows: (typeof transactions.$inferInsert)[] = [];
+  let recurrenceId: string | null = null;
+
+  if (installments > 1) {
+    if (input.kind !== "expense") {
+      throw new DomainError("Só despesas podem ser parceladas.");
+    }
+    const planId = uuidv7();
+    await tx.insert(installmentPlans).values({
+      id: planId,
+      userId: ctx.userId,
+      accountId: account.id,
+      description,
+      totalCents: input.amountCents,
+      count: installments,
+      firstDate: input.occurredOn,
+    });
+    const schedule = installmentSchedule(
+      date,
+      signed,
+      installments,
+      account.cycle ?? undefined,
+    );
+    for (const item of schedule) {
+      const status =
+        item.number === 1
+          ? statusFor(item.occurredOn, ctx.today, input.paid)
+          : statusFor(item.occurredOn, ctx.today);
+      rows.push({
+        ...base,
+        id: item.number === 1 ? (input.id ?? uuidv7()) : uuidv7(),
+        amountCents: item.amountCents,
+        occurredOn: iso(item.occurredOn),
+        status,
+        paidAt: status === "paid" ? new Date() : null,
+        installmentPlanId: planId,
+        installmentNumber: item.number,
+        invoiceId:
+          account.cycle && item.invoiceMonth
+            ? await ensureInvoice(
+                tx,
+                ctx.userId,
+                account.id,
+                invoiceForReferenceMonth(item.invoiceMonth, account.cycle),
+              )
+            : null,
+      });
+    }
+  } else if (input.recurrence) {
+    const recurrence = input.recurrence;
+    const interval = recurrence.interval ?? 1;
+    const end = recurrence.endOn ? parse(recurrence.endOn) : undefined;
+    if (end && compare(end, date) < 0) {
+      throw new DomainError("O fim da repetição precisa ser depois do início.");
+    }
+    const rule = {
+      freq: recurrence.freq,
+      interval,
+      start: date,
+      end,
+      byMonthDay: recurrence.freq === "weekly" ? undefined : date.day,
+    };
+    const horizon = maxDate(addDays(ctx.today, RECURRENCE_HORIZON_DAYS), date);
+    const dates = occurrencesBetween(rule, date, horizon);
+    recurrenceId = uuidv7();
+    await tx.insert(recurrences).values({
+      id: recurrenceId,
       userId: ctx.userId,
       accountId: account.id,
       categoryId: category?.id ?? null,
-      kind: input.kind as TxnKind,
+      kind: input.kind,
+      amountCents: signed,
       description,
-      notes: input.notes?.trim() || null,
-    };
-    const invoiceForDate = async (d: LocalDate) =>
-      account.cycle
-        ? ensureInvoice(
-            tx,
-            ctx.userId,
-            account.id,
-            invoiceFor(d, account.cycle),
-          )
-        : null;
-    const rows: (typeof transactions.$inferInsert)[] = [];
-    let recurrenceId: string | null = null;
-
-    if (installments > 1) {
-      if (input.kind !== "expense") {
-        throw new DomainError("Só despesas podem ser parceladas.");
-      }
-      const planId = uuidv7();
-      await tx.insert(installmentPlans).values({
-        id: planId,
-        userId: ctx.userId,
-        accountId: account.id,
-        description,
-        totalCents: input.amountCents,
-        count: installments,
-        firstDate: input.occurredOn,
-      });
-      const schedule = installmentSchedule(
-        date,
-        signed,
-        installments,
-        account.cycle ?? undefined,
-      );
-      for (const item of schedule) {
-        const status =
-          item.number === 1
-            ? statusFor(item.occurredOn, ctx.today, input.paid)
-            : statusFor(item.occurredOn, ctx.today);
-        rows.push({
-          ...base,
-          id: item.number === 1 ? (input.id ?? uuidv7()) : uuidv7(),
-          amountCents: item.amountCents,
-          occurredOn: iso(item.occurredOn),
-          status,
-          paidAt: status === "paid" ? new Date() : null,
-          installmentPlanId: planId,
-          installmentNumber: item.number,
-          invoiceId:
-            account.cycle && item.invoiceMonth
-              ? await ensureInvoice(
-                  tx,
-                  ctx.userId,
-                  account.id,
-                  invoiceForReferenceMonth(item.invoiceMonth, account.cycle),
-                )
-              : null,
-        });
-      }
-    } else if (input.recurrence) {
-      const recurrence = input.recurrence;
-      const interval = recurrence.interval ?? 1;
-      const end = recurrence.endOn ? parse(recurrence.endOn) : undefined;
-      if (end && compare(end, date) < 0) {
-        throw new DomainError(
-          "O fim da repetição precisa ser depois do início.",
-        );
-      }
-      const rule = {
-        freq: recurrence.freq,
-        interval,
-        start: date,
-        end,
-        byMonthDay: recurrence.freq === "weekly" ? undefined : date.day,
-      };
-      const horizon = maxDate(
-        addDays(ctx.today, RECURRENCE_HORIZON_DAYS),
-        date,
-      );
-      const dates = occurrencesBetween(rule, date, horizon);
-      recurrenceId = uuidv7();
-      await tx.insert(recurrences).values({
-        id: recurrenceId,
-        userId: ctx.userId,
-        accountId: account.id,
-        categoryId: category?.id ?? null,
-        kind: input.kind,
-        amountCents: signed,
-        description,
-        freq: recurrence.freq,
-        interval,
-        byMonthDay: rule.byMonthDay ?? null,
-        startOn: input.occurredOn,
-        endOn: recurrence.endOn ?? null,
-        generatedUntil: iso(horizon),
-      });
-      for (const [index, occurrence] of dates.entries()) {
-        const status =
-          index === 0
-            ? statusFor(occurrence, ctx.today, input.paid)
-            : statusFor(occurrence, ctx.today);
-        rows.push({
-          ...base,
-          id: index === 0 ? (input.id ?? uuidv7()) : uuidv7(),
-          amountCents: signed,
-          occurredOn: iso(occurrence),
-          status,
-          paidAt: status === "paid" ? new Date() : null,
-          recurrenceId,
-          invoiceId: await invoiceForDate(occurrence),
-        });
-      }
-    } else {
-      const status = statusFor(date, ctx.today, input.paid);
+      freq: recurrence.freq,
+      interval,
+      byMonthDay: rule.byMonthDay ?? null,
+      startOn: input.occurredOn,
+      endOn: recurrence.endOn ?? null,
+      generatedUntil: iso(horizon),
+    });
+    for (const [index, occurrence] of dates.entries()) {
+      const status =
+        index === 0
+          ? statusFor(occurrence, ctx.today, input.paid)
+          : statusFor(occurrence, ctx.today);
       rows.push({
         ...base,
-        id: input.id ?? uuidv7(),
+        id: index === 0 ? (input.id ?? uuidv7()) : uuidv7(),
         amountCents: signed,
-        occurredOn: input.occurredOn,
+        occurredOn: iso(occurrence),
         status,
         paidAt: status === "paid" ? new Date() : null,
-        invoiceId: await invoiceForDate(date),
+        recurrenceId,
+        invoiceId: await invoiceForDate(occurrence),
       });
     }
+  } else {
+    const status = statusFor(date, ctx.today, input.paid);
+    rows.push({
+      ...base,
+      id: input.id ?? uuidv7(),
+      amountCents: signed,
+      occurredOn: input.occurredOn,
+      status,
+      paidAt: status === "paid" ? new Date() : null,
+      invoiceId: await invoiceForDate(date),
+    });
+  }
 
-    await tx.insert(transactions).values(rows);
-    const ids = rows.map((row) => row.id as string);
-    await replaceTransactionTags(tx, ids, tagIds);
-    if (recurrenceId) await replaceRecurrenceTags(tx, recurrenceId, tagIds);
-    // Once per entry (not per installment), undone with the save if it fails.
-    if (category) {
-      const learning = ruleLearning({
-        description: input.description,
-        categoryId: category.id,
-        suggestedCategoryId: input.suggestedCategoryId,
-      });
-      if (learning) {
-        await learnCategoryRule(tx, ctx.userId, learning, category.id);
-      }
+  await tx.insert(transactions).values(rows);
+  const ids = rows.map((row) => row.id as string);
+  await replaceTransactionTags(tx, ids, tagIds);
+  if (recurrenceId) await replaceRecurrenceTags(tx, recurrenceId, tagIds);
+  // Once per entry (not per installment), undone with the save if it fails.
+  if (category) {
+    const learning = ruleLearning({
+      description: input.description,
+      categoryId: category.id,
+      suggestedCategoryId: input.suggestedCategoryId,
+    });
+    if (learning) {
+      await learnCategoryRule(tx, ctx.userId, learning, category.id);
     }
-    return { ids };
-  });
+  }
+  return { ids };
 }
 
 /**
@@ -1310,47 +1313,54 @@ export async function discardCreated(
   ctx: UserContext,
   input: { ids?: string[]; transferId?: string | null },
 ): Promise<string[]> {
-  return db.transaction(async (tx) => {
-    const where = input.transferId
-      ? eq(transactions.transferId, input.transferId)
-      : input.ids && input.ids.length > 0
-        ? inArray(transactions.id, input.ids)
-        : undefined;
-    if (!where) return [];
-    const deleted = await tx
-      .update(transactions)
-      .set({ deletedAt: new Date() })
+  return db.transaction((tx) => discardCreatedIn(tx, ctx, input));
+}
+
+/** discardCreated inside the caller's transaction (only `tx` from here on). */
+export async function discardCreatedIn(
+  tx: Executor,
+  ctx: UserContext,
+  input: { ids?: string[]; transferId?: string | null },
+): Promise<string[]> {
+  const where = input.transferId
+    ? eq(transactions.transferId, input.transferId)
+    : input.ids && input.ids.length > 0
+      ? inArray(transactions.id, input.ids)
+      : undefined;
+  if (!where) return [];
+  const deleted = await tx
+    .update(transactions)
+    .set({ deletedAt: new Date() })
+    .where(
+      and(
+        eq(transactions.userId, ctx.userId),
+        isNull(transactions.deletedAt),
+        where,
+      ),
+    )
+    .returning({
+      id: transactions.id,
+      recurrenceId: transactions.recurrenceId,
+      goalId: transactions.goalId,
+      kind: transactions.kind,
+      amountCents: transactions.amountCents,
+    });
+  await revertGoalContributions(tx, ctx.userId, deleted);
+  const recurrenceIds = [
+    ...new Set(
+      deleted.map((row) => row.recurrenceId).filter((id) => id !== null),
+    ),
+  ];
+  if (recurrenceIds.length > 0) {
+    await tx
+      .update(recurrences)
+      .set({ pausedAt: new Date() })
       .where(
         and(
-          eq(transactions.userId, ctx.userId),
-          isNull(transactions.deletedAt),
-          where,
+          eq(recurrences.userId, ctx.userId),
+          inArray(recurrences.id, recurrenceIds),
         ),
-      )
-      .returning({
-        id: transactions.id,
-        recurrenceId: transactions.recurrenceId,
-        goalId: transactions.goalId,
-        kind: transactions.kind,
-        amountCents: transactions.amountCents,
-      });
-    await revertGoalContributions(tx, ctx.userId, deleted);
-    const recurrenceIds = [
-      ...new Set(
-        deleted.map((row) => row.recurrenceId).filter((id) => id !== null),
-      ),
-    ];
-    if (recurrenceIds.length > 0) {
-      await tx
-        .update(recurrences)
-        .set({ pausedAt: new Date() })
-        .where(
-          and(
-            eq(recurrences.userId, ctx.userId),
-            inArray(recurrences.id, recurrenceIds),
-          ),
-        );
-    }
-    return deleted.map((row) => row.id);
-  });
+      );
+  }
+  return deleted.map((row) => row.id);
 }
