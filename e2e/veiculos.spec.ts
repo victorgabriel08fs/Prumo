@@ -394,6 +394,104 @@ test.describe("Ana, com a flag", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("Comparar autonomia: compara sem salvar, salva e compara de novo a partir da leitura", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto("/veiculos");
+    await page.getByRole("link", { name: /Onix/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Onix", level: 1 }),
+    ).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Comparar agora" }).click();
+    const dialog = sheet(page);
+    await expect(
+      dialog.getByRole("heading", { name: "Comparar autonomia" }),
+    ).toBeVisible({ timeout: 30_000 });
+    const result = dialog.locator("output");
+    await expect(result).toHaveText(
+      "Informe o odômetro e a autonomia do painel.",
+    );
+    // The demo has two saved readings (33.580 and 33.640 km).
+    await expect(
+      dialog.getByRole("button", { name: /Excluir a leitura de 33\.640/ }),
+    ).toBeVisible();
+
+    // Live comparison, nothing saved.
+    await dialog.getByLabel("Odômetro agora").fill("33700");
+    await dialog.getByLabel("Autonomia no painel").fill("330");
+    await expect(result).toBeVisible();
+    await expect(result).not.toBeEmpty();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Comparar agora" }).click();
+    await expect(
+      dialog.getByRole("button", { name: /Excluir a leitura de 33\.700/ }),
+    ).toHaveCount(0);
+
+    // An odometer below the last reading is refused, with an error on the field.
+    await dialog.getByLabel("Odômetro agora").fill("100");
+    await dialog.getByLabel("Autonomia no painel").fill("330");
+    await dialog.getByRole("button", { name: "Salvar leitura" }).click();
+    await expect(dialog.getByText(/não pode ser menor/)).toBeVisible();
+    await expect(result).toBeHidden();
+
+    // Save: the sheet closes and the card shows the last reading.
+    await dialog.getByLabel("Odômetro agora").fill("33700");
+    await dialog.getByRole("button", { name: "Salvar leitura" }).click();
+    await expect(page.getByText("Leitura salva.")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(dialog).toBeHidden();
+
+    // Compare again: the new reading is listed and is the starting point.
+    await page.getByRole("button", { name: "Comparar agora" }).click();
+    await expect(
+      dialog.getByRole("button", { name: /Excluir a leitura de 33\.700/ }),
+    ).toBeVisible({ timeout: 30_000 });
+    await dialog.getByLabel("Odômetro agora").fill("33800");
+    await dialog.getByLabel("Autonomia no painel").fill("240");
+    await expect(result).toBeVisible();
+    await expect(result).toContainText("km");
+    await expectNoHorizontalScroll(page, "Comparar autonomia");
+
+    // Delete the reading: the undo of the toast brings it back.
+    await dialog
+      .getByRole("button", { name: /Excluir a leitura de 33\.700/ })
+      .click();
+    await expect(page.getByText("Leitura excluída.")).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test("a folha de novo abastecimento no iPhone estreito não rola para o lado", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto("/veiculos");
+    await page.getByRole("link", { name: /Onix/ }).click();
+    await page.getByRole("button", { name: "Abastecer" }).first().click();
+    const dialog = sheet(page);
+    await expect(
+      dialog.getByRole("heading", { name: "Novo abastecimento" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(400);
+    await expectNoHorizontalScroll(page, "Novo abastecimento");
+    const overflow = await dialog.evaluate((el) => {
+      const wide = [...el.querySelectorAll("input")].filter(
+        (input) =>
+          input.getBoundingClientRect().right >
+          el.getBoundingClientRect().right + 1,
+      );
+      return {
+        scroll: el.scrollWidth - el.clientWidth,
+        wide: wide.map((input) => input.type),
+      };
+    });
+    expect(overflow.scroll).toBeLessThanOrEqual(0);
+    expect(overflow.wide).toEqual([]);
+  });
+
   test("excluir o veículo pede confirmação e mantém os lançamentos", async ({
     page,
   }) => {

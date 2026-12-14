@@ -3,9 +3,15 @@ import type { FillUpPoint } from "@/lib/finance/fuel";
 import {
   buildVehicleView,
   fillUpLine,
+  lastReadingLine,
   monthShortLabel,
   odometerHint,
+  RANGE_COMPARE_NONE,
+  RANGE_COMPARE_PROMPT,
+  RANGE_COMPARE_REFILLED,
+  rangeCompareView,
   rangeSentence,
+  readingLine,
   vehicleSummaryLine,
   vehiclesSettingsLine,
 } from "./model";
@@ -203,4 +209,176 @@ describe("buildVehicleView", () => {
     expect(view.months).toHaveLength(6);
     expect(view.months[0]?.month).toBe("2026-08");
   });
+});
+
+describe("range readings", () => {
+  const reading = {
+    id: "r1",
+    occurredOn: "2026-12-14",
+    odometerKm: 33_640,
+    rangeKm: 420,
+  };
+
+  it("describes a saved reading and the latest one", () => {
+    expect(plain(readingLine(reading))).toBe(
+      "33.640 km · painel 420 km · 14/dez",
+    );
+    expect(lastReadingLine([])).toBeNull();
+    expect(
+      plain(
+        lastReadingLine([
+          { ...reading, id: "r0", odometerKm: 33_580, rangeKm: 450 },
+          reading,
+        ]),
+      ),
+    ).toBe("Última leitura: 33.640 km, painel 420 km (14/dez).");
+  });
+});
+
+describe("rangeCompareView", () => {
+  // The example of the plan: full tank at 33.520 km with 560 km on the
+  // dashboard, 44 l tank, 10,5 km/l.
+  const full = row("f", {
+    occurredOn: "2026-12-11",
+    odometerKm: 33_520,
+    dashboardRangeKm: 560,
+  });
+  const base = {
+    fillUps: [full],
+    readings: [],
+    initialOdometerKm: 30_000,
+    tankMl: 44_000,
+    kmPerLiter: 10.5,
+    odometerKm: null,
+    rangeKm: null,
+  };
+  const lines = (view: { lines: string[] }) => view.lines.map(plain);
+
+  it("asks for both fields first", () => {
+    const view = rangeCompareView(base);
+    expect(plain(view.hint)).toBe("Último: 33.520 km");
+    expect(view.canSave).toBe(false);
+    expect(view.lines).toEqual([RANGE_COMPARE_PROMPT]);
+  });
+
+  it("compares with the full tank's range", () => {
+    const view = rangeCompareView({
+      ...base,
+      odometerKm: 33_640,
+      rangeKm: 420,
+    });
+    expect(view.canSave).toBe(true);
+    expect(view.errors).toEqual({});
+    expect(lines(view)).toEqual([
+      "Desde 33.520 km (11/dez), você rodou 120 km e o painel baixou 140 km.",
+      "O painel está descontando 16,7% a mais do que você roda.",
+      // 44 l − 120 km ÷ 10,5 km/l ≈ 32,6 l → 33 l, 342 km → 340 km.
+      "Pelo seu consumo médio (10,5 km/l), sobram cerca de 33 l para 340 km.",
+    ]);
+  });
+
+  it("says less, accurate or that the dashboard went up", () => {
+    const at = (rangeKm: number) =>
+      lines(rangeCompareView({ ...base, odometerKm: 33_620, rangeKm }));
+    expect(at(480)[1]).toBe(
+      "O painel está descontando 20,0% a menos do que você roda.",
+    );
+    expect(at(460)[1]).toBe("O painel está acertando.");
+    expect(at(570)[0]).toContain("o painel subiu 10 km.");
+  });
+
+  it("leaves the estimate out without the tank, the average or a full tank last", () => {
+    const now = { odometerKm: 33_640, rangeKm: 420 };
+    expect(
+      rangeCompareView({ ...base, ...now, tankMl: null }).lines,
+    ).toHaveLength(2);
+    expect(
+      rangeCompareView({ ...base, ...now, kmPerLiter: null }).lines,
+    ).toHaveLength(2);
+  });
+
+  it("compares with a saved reading after the full tank", () => {
+    const view = rangeCompareView({
+      ...base,
+      readings: [reading(33_580, 470)],
+      odometerKm: 33_640,
+      rangeKm: 410,
+    });
+    expect(plain(view.hint)).toBe("Último: 33.580 km");
+    expect(lines(view)[0]).toBe(
+      "Desde 33.580 km (14/dez), você rodou 60 km e o painel baixou 60 km.",
+    );
+    expect(lines(view)[1]).toBe("O painel está acertando.");
+  });
+
+  it("has no reference without readings or ranges", () => {
+    const view = rangeCompareView({
+      ...base,
+      fillUps: [row("f", { odometerKm: 33_520 })],
+      odometerKm: 33_640,
+      rangeKm: 420,
+    });
+    expect(view.canSave).toBe(true);
+    expect(view.lines).toEqual([RANGE_COMPARE_NONE]);
+  });
+
+  it("does not compare across a fill-up", () => {
+    const view = rangeCompareView({
+      ...base,
+      readings: [reading(33_580, 470)],
+      fillUps: [
+        full,
+        row("p", {
+          odometerKm: 33_600,
+          fullTank: false,
+          occurredOn: "2026-12-13",
+        }),
+      ],
+      odometerKm: 33_640,
+      rangeKm: 410,
+    });
+    expect(plain(view.hint)).toBe("Último: 33.600 km");
+    expect(view.lines).toEqual([RANGE_COMPARE_REFILLED]);
+  });
+
+  it("checks the fields", () => {
+    expect(
+      rangeCompareView({ ...base, odometerKm: 33_520, rangeKm: 420 }).errors,
+    ).toEqual({
+      odometer: expect.stringContaining(
+        "maior que o do último abastecimento (33.520",
+      ),
+    });
+    expect(
+      rangeCompareView({
+        ...base,
+        readings: [reading(33_580, 470)],
+        odometerKm: 33_500,
+        rangeKm: 0,
+      }).errors.odometer,
+    ).toContain("maior que o da leitura anterior (33.580");
+    expect(
+      rangeCompareView({
+        ...base,
+        fillUps: [],
+        odometerKm: 29_000,
+        rangeKm: 100,
+      }).errors.odometer,
+    ).toContain("menor que o inicial do veículo");
+    const tooFar = rangeCompareView({
+      ...base,
+      odometerKm: 33_640,
+      rangeKm: 3001,
+    });
+    expect(tooFar.errors.range).toBe("Use um número entre 0 e 3.000 km.");
+    expect(tooFar.canSave).toBe(false);
+    expect(tooFar.lines).toEqual([]);
+    expect(
+      rangeCompareView({ ...base, odometerKm: 33_640, rangeKm: 0 }).canSave,
+    ).toBe(true);
+  });
+
+  function reading(odometerKm: number, rangeKm: number) {
+    return { id: `r${odometerKm}`, occurredOn: TODAY, odometerKm, rangeKm };
+  }
 });

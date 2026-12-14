@@ -126,6 +126,20 @@ describe("vehicle actions", () => {
         date: "2026-10-01",
         totalCents: 1000,
       }),
+      await m.actions.createRangeReadingAction({
+        id: uuid(),
+        vehicleId: uuid(),
+        odometerKm: 10_200,
+        rangeKm: 300,
+      }),
+      await m.actions.deleteRangeReadingAction({ id: uuid() }),
+      await m.actions.restoreRangeReadingAction({
+        id: uuid(),
+        vehicleId: uuid(),
+        odometerKm: 10_200,
+        rangeKm: 300,
+        createdAt: new Date(),
+      }),
     ];
     for (const result of results) expect(result?.serverError).toBe(OFF);
     const [row] = await m.db.select().from(m.schema.vehicles);

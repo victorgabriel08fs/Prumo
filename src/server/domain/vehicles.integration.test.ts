@@ -700,3 +700,130 @@ describe("isolation between accounts", () => {
     expect(clash).toBeInstanceOf(Error);
   });
 });
+
+describe("range readings", () => {
+  const reading = (
+    vehicleId: string,
+    over: Partial<import("./vehicles").RangeReadingInput> = {},
+  ) => ({
+    id: uuid(),
+    vehicleId,
+    odometerKm: 10_300,
+    rangeKm: 250,
+    ...over,
+  });
+  const readingRows = (vehicleId: string) =>
+    db
+      .select()
+      .from(schema.rangeReadings)
+      .where(eq(schema.rangeReadings.vehicleId, vehicleId));
+
+  it("saves, lists the latest first (highest odometer) and shows the day", async () => {
+    const v = await newVehicle();
+    await d.vehicles.createRangeReading(ana, reading(v.id));
+    await d.vehicles.createRangeReading(
+      ana,
+      reading(v.id, { odometerKm: 10_500, rangeKm: 0 }),
+    );
+    const detail = await d.vehicles.getVehicleDetail(ana, v.id);
+    expect(detail.rangeReadings.map((r) => r.odometerKm)).toEqual([
+      10_500, 10_300,
+    ]);
+    expect(detail.rangeReadings[1]?.rangeKm).toBe(250);
+    expect(detail.rangeReadings[0]?.occurredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("limits the list to the latest ones", async () => {
+    const v = await newVehicle();
+    for (let i = 0; i < d.vehicles.RANGE_READINGS_SHOWN + 2; i++) {
+      await d.vehicles.createRangeReading(
+        ana,
+        reading(v.id, { odometerKm: 10_300 + i * 10 }),
+      );
+    }
+    const detail = await d.vehicles.getVehicleDetail(ana, v.id);
+    expect(detail.rangeReadings).toHaveLength(d.vehicles.RANGE_READINGS_SHOWN);
+  });
+
+  it("replays by id without a duplicate", async () => {
+    const v = await newVehicle();
+    const input = reading(v.id);
+    const first = await d.vehicles.createRangeReading(ana, input);
+    const again = await d.vehicles.createRangeReading(ana, input);
+    expect(again).toEqual(first);
+    expect(await readingRows(v.id)).toHaveLength(1);
+  });
+
+  it("refuses an odometer below the initial one or already read", async () => {
+    const v = await newVehicle(ana, { initialOdometerKm: 10_000 });
+    await expect(
+      d.vehicles.createRangeReading(ana, reading(v.id, { odometerKm: 9_999 })),
+    ).rejects.toThrow("menor que o inicial");
+    await d.vehicles.createRangeReading(ana, reading(v.id));
+    await expect(
+      d.vehicles.createRangeReading(ana, reading(v.id)),
+    ).rejects.toThrow(d.vehicles.RANGE_READING_DUPLICATE);
+    expect(await readingRows(v.id)).toHaveLength(1);
+  });
+
+  it("deletes returning a snapshot and restores it with id and day", async () => {
+    const v = await newVehicle();
+    const input = reading(v.id);
+    await d.vehicles.createRangeReading(ana, input);
+    const [before] = await readingRows(v.id);
+    const snapshot = await d.vehicles.deleteRangeReading(ana, input.id);
+    expect(snapshot).toMatchObject({
+      id: input.id,
+      vehicleId: v.id,
+      odometerKm: 10_300,
+      rangeKm: 250,
+    });
+    expect(await readingRows(v.id)).toHaveLength(0);
+    await d.vehicles.createRangeReading(ana, { ...snapshot });
+    const [after] = await readingRows(v.id);
+    expect(after?.id).toBe(input.id);
+    expect(after?.createdAt).toEqual(before?.createdAt);
+    await expect(d.vehicles.deleteRangeReading(ana, uuid())).rejects.toThrow(
+      "não encontrad",
+    );
+  });
+
+  it("never lets a restored day be in the future", async () => {
+    const v = await newVehicle();
+    const future = new Date(Date.now() + 86_400_000 * 30);
+    await d.vehicles.createRangeReading(
+      ana,
+      reading(v.id, { createdAt: future }),
+    );
+    const [row] = await readingRows(v.id);
+    expect(row?.createdAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("goes away with the vehicle", async () => {
+    const v = await newVehicle();
+    await d.vehicles.createRangeReading(ana, reading(v.id));
+    await d.vehicles.deleteVehicle(ana, v.id);
+    expect(await readingRows(v.id)).toHaveLength(0);
+  });
+
+  it("is isolated: Ana cannot save in, read or delete Bruno's", async () => {
+    const theirs = await newVehicle(bruno, { name: "Do Bruno" });
+    const made = reading(theirs.id);
+    await d.vehicles.createRangeReading(bruno, made);
+    await expect(
+      d.vehicles.createRangeReading(ana, reading(theirs.id)),
+    ).rejects.toThrow("não encontrado");
+    await expect(d.vehicles.deleteRangeReading(ana, made.id)).rejects.toThrow(
+      "não encontrad",
+    );
+    expect(await readingRows(theirs.id)).toHaveLength(1);
+    const mine = await newVehicle(ana);
+    const clash = await d.vehicles
+      .createRangeReading(ana, reading(mine.id, { id: made.id }))
+      .catch((error: unknown) => error);
+    expect(clash).toBeInstanceOf(Error);
+    expect(
+      (await d.vehicles.getVehicleDetail(ana, mine.id)).rangeReadings,
+    ).toEqual([]);
+  });
+});
