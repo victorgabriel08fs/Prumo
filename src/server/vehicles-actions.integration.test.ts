@@ -126,6 +126,7 @@ describe("vehicle actions", () => {
         date: "2026-10-01",
         totalCents: 1000,
       }),
+      await m.actions.fillUpFormDataAction(),
       await m.actions.createRangeReadingAction({
         id: uuid(),
         vehicleId: uuid(),
@@ -296,5 +297,20 @@ describe("vehicle actions", () => {
     expect(withTheirAccount?.serverError).toBeTruthy();
     const rows = await m.db.select().from(m.schema.fuelFillUps);
     expect(rows.map((r) => r.id)).toEqual([theirFill]);
+  });
+
+  it("load the fill-up form (Nova transação) with only the signed-in person's data", async () => {
+    const empty = await m.actions.fillUpFormDataAction();
+    expect(empty?.data?.vehicles).toEqual([]);
+
+    const bruno = await m.context.getUserContext("bruno");
+    await m.vehicles.createVehicle(bruno, { ...vehicle, name: "Do Bruno" });
+    const mine = (await m.actions.createVehicleAction(vehicle))?.data?.id;
+    const result = await m.actions.fillUpFormDataAction();
+    expect(result?.serverError).toBeUndefined();
+    expect(result?.data?.vehicles.map((each) => each.id)).toEqual([mine]);
+    const accountIds = result?.data?.accounts.map((each) => each.id) ?? [];
+    expect(accountIds).toContain(anaAccount);
+    expect(accountIds).not.toContain(brunoAccount);
   });
 });

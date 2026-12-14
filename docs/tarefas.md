@@ -271,6 +271,11 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Abastecimento dentro da Nova transação (versão 0.31.2) — 14/12/2026
+
+- [x] "Abastecer" na Nova transação mostra o formulário completo do abastecimento dentro da folha (o mesmo da folha "Novo abastecimento", agora um componente reutilizável), com os dados carregados ao escolher (`fillUpFormDataAction`, flag e sessão no servidor) e **Salvar abastecimento** no rodapé; sem veículo, "Cadastre um veículo para registrar abastecimentos." com **Cadastrar veículo**. O item "Abastecer" do menu do "+" e `/veiculos?abastecer=1` continuam.
+- [x] Testes: `src/server/vehicles-actions.integration.test.ts` (flag e dados só da pessoa) e `e2e/veiculos.spec.ts` (preenche e salva dentro da Nova, a 360 px e a 200%, e confere no detalhe do veículo).
+
 ### Abastecer na Nova transação (versão 0.31.1) — 14/12/2026
 
 - [x] Com a flag `veiculos`, a Nova transação ganha a opção "Abastecer" depois de Transferência. Escolher mostra "Abastecimento tem litros, odômetro e consumo do carro." e o botão "Registrar abastecimento", que fecha a folha e abre o novo abastecimento (`/veiculos?abastecer=1`); nada muda sem a flag.

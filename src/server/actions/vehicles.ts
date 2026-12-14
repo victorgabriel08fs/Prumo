@@ -25,6 +25,8 @@ import {
   deleteRangeReading,
   deleteVehicle,
   fillUpCandidates,
+  fillUpFormData,
+  listVehicles,
   restoreFillUp,
   updateFillUp,
   updateVehicle,
@@ -174,6 +176,18 @@ export const restoreFillUpAction = vehiclesAction
     refresh();
     return result;
   });
+
+/**
+ * Read-only: what a new fill-up needs (the vehicles, accounts, categories and
+ * defaults), for "Abastecer" in the Nova transação. The session gives whose.
+ */
+export const fillUpFormDataAction = vehiclesAction.action(
+  async ({ ctx: { user } }) => {
+    const ctx = await getUserContext(user.id);
+    const vehicles = await listVehicles(ctx);
+    return fillUpFormData(ctx, vehicles);
+  },
+);
 
 /** Read-only: the expenses that may be this fill-up ("Já está no extrato"). */
 export const fillUpCandidatesAction = vehiclesAction
