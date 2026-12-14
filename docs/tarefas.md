@@ -258,7 +258,7 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 
 Registradas para decidir depois; ainda sem plano nem prioridade.
 
-- [ ] **Veículos** (pedido do dono em 06/12/2026): cadastrar os veículos da pessoa e ver quanto cada um gasta (combustível, manutenção, seguro, IPVA, estacionamento etc.), por mês e por quilômetro, a partir dos lançamentos ligados ao veículo. Inclui uma análise da **precisão da autonomia estimada pelo veículo**: a cada abastecimento, registrar litros, odômetro e a autonomia que o painel mostrava, e comparar com o consumo real (km/l medido entre abastecimentos de tanque cheio), mostrando o erro médio da estimativa. Cálculos em `src/lib/finance` (funções puras, com testes).
+- [ ] **Veículos: custos além do combustível** (pedido do dono em 06/12/2026; a parte do combustível foi entregue na versão 0.30.0, ver "Entregue"): manutenção, seguro, IPVA, estacionamento etc., por mês e por quilômetro, a partir de lançamentos ligados ao veículo. Também ficam para decidir: GNV e elétrico, arquivar um veículo, gráficos de consumo e de gasto, mostrar o vínculo no detalhe do lançamento do Extrato, bloco no Início e lembretes (revisão, IPVA).
 
 ### Módulo de acompanhamento de preços de produtos desejados (tarefa futura, não iniciada)
 
@@ -270,6 +270,16 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 - Riscos: (1) mais um cron para consultar os preços; o plano Hobby da Vercel já está com 7 crons no `vercel.json`, no limite que a Vercel aceitou, então talvez seja preciso juntar a consulta num cron existente; (2) ler preço de outras lojas por scraping fere termos de uso e quebra com facilidade, então só fontes com API oficial ou preço manual; (3) o preço de um link é dado público, mas a lista de desejos é da pessoa: isolar por conta como o resto.
 
 ## Entregue
+
+### Veículos e combustível (versão 0.30.0) — 14/12/2026
+
+- [x] Flag `veiculos` (desligada por padrão; a demo liga só para a Ana): área `/veiculos` e `/veiculos/[veiculo]`, separada do Assistente e sem depender dele. Entradas: barra lateral, Ajustes › Organização e o "Abastecer" do menu ao segurar o "+" (grupo "Veículos"; abre a folha de novo abastecimento sobre `/veiculos?abastecer=1`).
+- [x] Veículos (carro ou moto; flex, gasolina, etanol ou diesel; tanque e odômetro inicial opcionais; até 10) e abastecimentos (data, odômetro, litros, preço por litro ou total, tanque cheio, "faltou registrar o anterior", autonomia do painel). "No extrato": lançar a despesa na hora (na mesma transação, na fatura do cartão quando for o caso), ligar uma já existente ou não lançar; Desfazer no salvar (descarta também o lançamento criado) e na exclusão (`restoreFillUp`).
+- [x] Consumo em km/l entre dois tanques cheios, custo por km, gasto por mês, preço médio e precisão da autonomia do painel, em `src/lib/finance/fuel.ts` (docs/03 §15); calculadoras de viagem e de etanol ou gasolina, só no cliente.
+- [x] Tabelas `vehicles` e `fuel_fill_ups` (migração `0034`), "Exportar todos os dados" (`vehicles`, com os abastecimentos dentro) e exclusão de conta por cascade; novidade `novidade-veiculos`.
+- [x] Testes: `fuel.test.ts` (com fast-check), `format/fuel`, `vehicles/form`, `components/vehicles/model`, `nav-items`, `tips/registry`, paridade do schema, integração (`vehicles.integration.test.ts`, `vehicles-actions.integration.test.ts`, `account-data.integration.test.ts`) e e2e (`e2e/veiculos.spec.ts`; `assistente-atalhos` ganhou o "Abastecer" no menu da Ana). Docs: 01 §6.2, §6.3, §7.2, §11.8 e §11.10; 02 §4.1, §6.14, §6.16, nova §6.21, §7, §10.1 e §10.4; 03 §15.
+- [ ] Defeito aberto: nos campos de preço por litro (`DecimalField` com `padDigits`), tocar no campo já preenchido não seleciona o valor (o `select()` do foco se perde quando o texto passa de "5,990" para "5,99"), e digitar acrescenta ("5,995,899"). Afeta "Preço por litro" do abastecimento e das calculadoras. O e2e esvazia o campo antes de digitar.
+- Fica de fora: ver "Ideias para o futuro › Veículos: custos além do combustível".
 
 ### Tela de desbloqueio redesenhada (versão 0.28.1) — 09/12/2026
 
