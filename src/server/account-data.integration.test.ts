@@ -568,7 +568,9 @@ describe("exporting all of one's data", () => {
     const readme = strFromU8(
       unzipSync(bytes)["LEIA-ME.txt"] ?? new Uint8Array(),
     );
-    expect(readme).toContain("“vehicles” traz seus veículos e abastecimentos.");
+    expect(readme).toContain(
+      "“vehicles” traz seus veículos, abastecimentos e leituras de autonomia.",
+    );
   });
 
   it("never holds a token, a password hash, a passkey key or a push endpoint", async () => {

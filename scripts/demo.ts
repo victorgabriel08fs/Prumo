@@ -102,7 +102,11 @@ import {
   createTransaction,
   createTransfer,
 } from "../src/server/domain/transactions";
-import { createFillUp, createVehicle } from "../src/server/domain/vehicles";
+import {
+  createFillUp,
+  createRangeReading,
+  createVehicle,
+} from "../src/server/domain/vehicles";
 import {
   ACCESS_LINK_TTL_MS,
   accessLinkUrl,
@@ -2138,7 +2142,7 @@ async function seedJournal(ctx: Awaited<ReturnType<typeof getUserContext>>) {
  * the last four months: partials, one after a missed record, gasoline and
  * ethanol, the dashboard range on five full tanks (four open a measured
  * stretch), and the last two launched
- * on her card.
+ * on her card; then two range readings after the last full tank.
  */
 async function seedVehicles(
   ctx: Awaited<ReturnType<typeof getUserContext>>,
@@ -2259,6 +2263,19 @@ async function seedVehicles(
       link: fill.launch
         ? { mode: "create", accountId: card, categoryId }
         : { mode: "none" },
+    });
+  }
+  const readings = [
+    { daysAgo: 2, odometerKm: 33_580, rangeKm: 450 },
+    { daysAgo: 1, odometerKm: 33_640, rangeKm: 384 },
+  ];
+  for (const reading of readings) {
+    await createRangeReading(ctx, {
+      id: uuidv7(),
+      vehicleId: onix.id,
+      odometerKm: reading.odometerKm,
+      rangeKm: reading.rangeKm,
+      createdAt: new Date(Date.now() - reading.daysAgo * 86_400_000),
     });
   }
 }

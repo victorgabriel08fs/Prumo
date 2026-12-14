@@ -1,4 +1,4 @@
-import { Gauge } from "lucide-react";
+import { ArrowLeftRight, Gauge } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { RangeView } from "./model";
@@ -10,10 +10,15 @@ import type { RangeView } from "./model";
  */
 export function RangeAccuracyCard({
   range,
+  lastReadingLine,
   onEditVehicle,
+  onCompare,
 }: {
   range: RangeView;
+  /** "Última leitura: …", once one was saved in "Comparar autonomia". */
+  lastReadingLine: string | null;
   onEditVehicle: () => void;
+  onCompare: () => void;
 }) {
   return (
     <Card className="flex flex-col gap-2">
@@ -44,6 +49,15 @@ export function RangeAccuracyCard({
           compara com o que o carro rodou.
         </p>
       )}
+      {lastReadingLine ? (
+        <p className="text-caption text-fg-3 tabular-nums">{lastReadingLine}</p>
+      ) : null}
+      <div>
+        <Button variant="secondary" size="sm" onClick={onCompare}>
+          <ArrowLeftRight aria-hidden="true" />
+          Comparar agora
+        </Button>
+      </div>
     </Card>
   );
 }

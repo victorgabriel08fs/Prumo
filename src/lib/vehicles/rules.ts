@@ -29,6 +29,8 @@ export const FILL_UP_MAX_ML = 500_000;
 export const ODOMETER_MAX_KM = 9_999_999;
 export const RANGE_MIN_KM = 1;
 export const RANGE_MAX_KM = 3000;
+/** A range reading may be 0 (the reserve ran out). */
+export const READING_RANGE_MIN_KM = 0;
 /** 1 l to 500 l. */
 export const TANK_MIN_ML = 1000;
 export const TANK_MAX_ML = 500_000;

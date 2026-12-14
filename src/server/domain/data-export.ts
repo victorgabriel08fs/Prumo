@@ -48,6 +48,7 @@ import {
   personalGoalSteps,
   personalGoals,
   pushSubscriptions,
+  rangeReadings,
   recurrences,
   recurrenceTags,
   session,
@@ -114,6 +115,7 @@ export const EXPORTED_USER_TABLES = [
   "weekly_focus",
   "vehicles",
   "fuel_fill_ups",
+  "range_readings",
 ] as const;
 
 /** Tables with a user_id column left out, and why. */
@@ -172,6 +174,11 @@ const {
   vehicleId: _fillUpVehicle,
   ...fillUpColumns
 } = getTableColumns(fuelFillUps);
+const {
+  userId: _readingUser,
+  vehicleId: _readingVehicle,
+  ...readingColumns
+} = getTableColumns(rangeReadings);
 
 /** Groups every `[key, value]` row into a map of lists. */
 function groupBy<K, V>(rows: readonly [K, V][]): Map<K, V[]> {
@@ -357,6 +364,15 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
         .orderBy(fuelFillUps.occurredOn, fuelFillUps.odometerKm)
     ).map(({ vehicleId, row }) => [vehicleId, row] as const),
   );
+  const readingsByVehicle = groupBy(
+    (
+      await tx
+        .select({ vehicleId: rangeReadings.vehicleId, row: readingColumns })
+        .from(rangeReadings)
+        .where(eq(rangeReadings.userId, userId))
+        .orderBy(rangeReadings.odometerKm)
+    ).map(({ vehicleId, row }) => [vehicleId, row] as const),
+  );
 
   const [password] = await tx
     .select({ id: account.id })
@@ -446,6 +462,7 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
     vehicles: vehicleRows.map((row) => ({
       ...row,
       fillUps: fillUpsByVehicle.get(row.id) ?? [],
+      rangeReadings: readingsByVehicle.get(row.id) ?? [],
     })),
     access: {
       hasPassword: password !== undefined,

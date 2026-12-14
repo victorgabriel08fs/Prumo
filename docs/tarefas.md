@@ -271,6 +271,12 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Comparativo de autonomia e campo de data no iPhone (versão 0.31.0) — 14/12/2026
+
+- [x] "Comparar autonomia" no detalhe do veículo (botão "Comparar agora" no card "Precisão da autonomia"): odômetro e autonomia do painel agora contra a leitura anterior, ao vivo e sem salvar; "Salvar leitura" guarda (tabela `range_readings`, migração 0035, no "Exportar todos os dados" e apagada com o veículo), com Desfazer, e as 5 últimas leituras ficam listadas, cada uma com excluir. Fórmula em docs/03 §15.4.1 (`rangeReference`, `compareRange`, `estimateFuelLeft`); tela em docs/02 §6.21.
+- [x] Correção: no iPhone, os campos nativos de data e hora alargavam as folhas ("Novo abastecimento" e outras) e causavam rolagem para o lado; regra de base em `globals.css`.
+- [x] Testes: `fuel.test.ts` e `model.test.ts` (puros), `vehicles.integration.test.ts` e `vehicles-actions.integration.test.ts` (leituras, replay, odômetro, isolamento Ana × Bruno, flag desligada) e `e2e/veiculos.spec.ts` (comparar sem salvar, salvar e comparar de novo; folha sem rolagem lateral a 360 px). A demo cria 2 leituras para o Onix.
+
 ### Veículos e combustível (versão 0.30.0) — 14/12/2026
 
 - [x] Flag `veiculos` (desligada por padrão; a demo liga só para a Ana): área `/veiculos` e `/veiculos/[veiculo]`, separada do Assistente e sem depender dele. Entradas: barra lateral, Ajustes › Organização e o "Abastecer" do menu ao segurar o "+" (grupo "Veículos"; abre a folha de novo abastecimento sobre `/veiculos?abastecer=1`).

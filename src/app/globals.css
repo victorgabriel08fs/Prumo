@@ -408,6 +408,24 @@
 }
 
 @layer base {
+  /* iOS Safari gives native date and time inputs an intrinsic width wider
+     than a phone's sheet and centers their value, so the sheet gained a
+     sideways scroll. Let them shrink to their container like any field. */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: start;
+    min-height: 1.5em;
+  }
+
   *,
   ::before,
   ::after {

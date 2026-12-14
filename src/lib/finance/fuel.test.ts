@@ -4,14 +4,17 @@ import {
   averageKmPerLiter,
   averagePricePerLiterMillis,
   checkOdometer,
+  compareRange,
   consumptionSegments,
   costPerKmCents,
+  estimateFuelLeft,
   ethanolOrGasoline,
   type FillUpPoint,
   litersFromTotal,
   monthlySpend,
   pricePerLiterMillis,
   rangeAccuracy,
+  rangeReference,
   sortFillUps,
   totalFromPrice,
   tripCost,
@@ -356,5 +359,179 @@ describe("properties", () => {
         );
       }),
     );
+  });
+});
+
+describe("rangeReference", () => {
+  const reading = (
+    odometerKm: number,
+    rangeKm: number,
+    occurredOn = "2026-12-14",
+  ) => ({
+    occurredOn,
+    odometerKm,
+    rangeKm,
+  });
+
+  it("is none without readings or full tanks with a range", () => {
+    expect(rangeReference([], [])).toEqual({ kind: "none" });
+    expect(
+      rangeReference([B, point({ id: "x", odometerKm: 10_500 })], []),
+    ).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("takes the latest by odometer, a reading or a full tank", () => {
+    expect(rangeReference([A], [])).toEqual({
+      kind: "ok",
+      reference: {
+        odometerKm: 10_000,
+        rangeKm: 560,
+        occurredOn: "2026-12-01",
+        source: "fill_up",
+      },
+    });
+    expect(rangeReference([A], [reading(10_100, 450)])).toEqual({
+      kind: "ok",
+      reference: {
+        odometerKm: 10_100,
+        rangeKm: 450,
+        occurredOn: "2026-12-14",
+        source: "reading",
+      },
+    });
+    const later = point({ id: "l", odometerKm: 10_300, dashboardRangeKm: 600 });
+    expect(rangeReference([A, later], [reading(10_100, 450)])).toMatchObject({
+      kind: "ok",
+      reference: { odometerKm: 10_300, rangeKm: 600, source: "fill_up" },
+    });
+  });
+
+  it("prefers the reading on a tie", () => {
+    expect(rangeReference([A], [reading(10_000, 540)])).toMatchObject({
+      kind: "ok",
+      reference: { rangeKm: 540, source: "reading" },
+    });
+  });
+
+  it("is refilled when any fill-up came after the reference", () => {
+    // A partial (B) after the full tank A, and a full tank without range (C).
+    expect(rangeReference([A, B], [])).toMatchObject({
+      kind: "refilled",
+      refilledAtKm: 10_200,
+    });
+    expect(rangeReference([A, C], [reading(10_100, 450)])).toMatchObject({
+      kind: "refilled",
+      reference: { odometerKm: 10_100 },
+      refilledAtKm: 10_420,
+    });
+  });
+
+  it("ignores fill-ups past the odometer typed now", () => {
+    expect(rangeReference([A, B], [], 10_150)).toMatchObject({ kind: "ok" });
+    expect(rangeReference([A, B], [], 10_200)).toMatchObject({
+      kind: "refilled",
+    });
+  });
+});
+
+describe("compareRange", () => {
+  it("compares the drop with the distance driven (doc 03 §15)", () => {
+    const result = compareRange(
+      { odometerKm: 33_520, rangeKm: 560 },
+      { odometerKm: 33_640, rangeKm: 420 },
+    );
+    expect(result.drivenKm).toBe(120);
+    expect(result.dropKm).toBe(140);
+    expect(result.error).toBeCloseTo(1 / 6, 10);
+    expect(result.verdict).toBe("over");
+  });
+
+  it("says under when the dashboard goes down less, accurate below 1%", () => {
+    expect(
+      compareRange(
+        { odometerKm: 1000, rangeKm: 500 },
+        { odometerKm: 1100, rangeKm: 420 },
+      ).verdict,
+    ).toBe("under");
+    expect(
+      compareRange(
+        { odometerKm: 1000, rangeKm: 500 },
+        { odometerKm: 1200, rangeKm: 301 },
+      ).verdict,
+    ).toBe("accurate");
+    // Range 0 is allowed (reserve gone).
+    expect(
+      compareRange(
+        { odometerKm: 0, rangeKm: 100 },
+        { odometerKm: 100, rangeKm: 0 },
+      ).verdict,
+    ).toBe("accurate");
+  });
+
+  it("needs some distance driven", () => {
+    expect(() =>
+      compareRange(
+        { odometerKm: 100, rangeKm: 300 },
+        { odometerKm: 100, rangeKm: 200 },
+      ),
+    ).toThrow(RangeError);
+  });
+
+  it("error × driven = drop − driven, and the verdict follows the sign", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 1_000_000 }),
+        fc.integer({ min: 1, max: 3000 }),
+        fc.integer({ min: 0, max: 3000 }),
+        fc.integer({ min: 0, max: 3000 }),
+        (odometer, driven, before, after) => {
+          const result = compareRange(
+            { odometerKm: odometer, rangeKm: before },
+            { odometerKm: odometer + driven, rangeKm: after },
+          );
+          expect(result.drivenKm).toBe(driven);
+          expect(result.dropKm).toBe(before - after);
+          expect(result.error * driven).toBeCloseTo(before - after - driven, 6);
+          if (Math.abs(result.error) < 0.01) {
+            expect(result.verdict).toBe("accurate");
+          } else {
+            expect(result.verdict).toBe(result.error > 0 ? "over" : "under");
+          }
+        },
+      ),
+    );
+  });
+});
+
+describe("estimateFuelLeft", () => {
+  it("takes what was burned since the last full tank off the tank", () => {
+    // 44 l tank, 10,5 km/l, 74 km since the full tank → about 37 l, 388 km.
+    const left = estimateFuelLeft({
+      tankMl: 44_000,
+      kmPerLiter: 10.5,
+      lastFullTankOdometerKm: 33_520,
+      nowOdometerKm: 33_594,
+    });
+    expect(left?.litersMl).toBe(36_952);
+    expect(left?.km).toBeCloseTo(387.996, 3);
+  });
+
+  it("is null without the data or once the estimate runs out", () => {
+    const base = {
+      tankMl: 44_000,
+      kmPerLiter: 10,
+      lastFullTankOdometerKm: 1000,
+      nowOdometerKm: 1100,
+    };
+    expect(estimateFuelLeft(base)).toEqual({ litersMl: 34_000, km: 340 });
+    expect(estimateFuelLeft({ ...base, tankMl: null })).toBeNull();
+    expect(estimateFuelLeft({ ...base, kmPerLiter: null })).toBeNull();
+    expect(
+      estimateFuelLeft({ ...base, lastFullTankOdometerKm: null }),
+    ).toBeNull();
+    expect(estimateFuelLeft({ ...base, nowOdometerKm: 900 })).toBeNull();
+    expect(estimateFuelLeft({ ...base, nowOdometerKm: 1440 })).toBeNull();
   });
 });

@@ -246,6 +246,13 @@
       "when": 1797278898950,
       "tag": "0034_veiculos",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797285311628,
+      "tag": "0035_veiculos_leituras",
+      "breakpoints": true
     }
   ]
 }

@@ -433,3 +433,155 @@ export function checkOdometer(
   }
   return { ok: true };
 }
+
+/** A reading of the dashboard's range at some odometer. */
+export type RangePoint = { odometerKm: number; rangeKm: number };
+
+/** A range reading saved on its own ("Comparar autonomia"). */
+export type SavedRangeReading = RangePoint & { id: string; occurredOn: string };
+
+export type RangeReference = RangePoint & {
+  /** `YYYY-MM-DD`: the fill-up's date or the day the reading was saved. */
+  occurredOn: string;
+  source: "reading" | "fill_up";
+};
+
+export type RangeReferenceResult =
+  | { kind: "none" }
+  /** A fill-up came after the reference: the dashboard was reset. */
+  | { kind: "refilled"; reference: RangeReference; refilledAtKm: number }
+  | { kind: "ok"; reference: RangeReference };
+
+/**
+ * What a range typed now is compared with (doc 03 §15): the latest, by
+ * odometer, of the saved readings and the full tanks with a noted dashboard
+ * range (a reading wins a tie). A fill-up after it, up to `nowOdometerKm`
+ * when given, means the tank was filled since: the comparison is not valid.
+ */
+export function rangeReference(
+  fillUps: readonly Pick<
+    FillUpPoint,
+    "occurredOn" | "odometerKm" | "fullTank" | "dashboardRangeKm"
+  >[],
+  readings: readonly Pick<
+    SavedRangeReading,
+    "occurredOn" | "odometerKm" | "rangeKm"
+  >[],
+  nowOdometerKm?: number,
+): RangeReferenceResult {
+  let reference: RangeReference | null = null;
+  for (const reading of readings) {
+    assertInteger(reading.odometerKm, "odometerKm", 0);
+    assertInteger(reading.rangeKm, "rangeKm", 0);
+    if (!reference || reading.odometerKm > reference.odometerKm) {
+      reference = {
+        odometerKm: reading.odometerKm,
+        rangeKm: reading.rangeKm,
+        occurredOn: reading.occurredOn,
+        source: "reading",
+      };
+    }
+  }
+  for (const point of fillUps) {
+    assertInteger(point.odometerKm, "odometerKm", 0);
+    if (!point.fullTank || point.dashboardRangeKm === null) continue;
+    if (!reference || point.odometerKm > reference.odometerKm) {
+      reference = {
+        odometerKm: point.odometerKm,
+        rangeKm: point.dashboardRangeKm,
+        occurredOn: point.occurredOn,
+        source: "fill_up",
+      };
+    }
+  }
+  if (!reference) return { kind: "none" };
+  let refilledAtKm: number | null = null;
+  for (const point of fillUps) {
+    if (point.odometerKm <= reference.odometerKm) continue;
+    if (nowOdometerKm !== undefined && point.odometerKm > nowOdometerKm) {
+      continue;
+    }
+    if (refilledAtKm === null || point.odometerKm < refilledAtKm) {
+      refilledAtKm = point.odometerKm;
+    }
+  }
+  return refilledAtKm === null
+    ? { kind: "ok", reference }
+    : { kind: "refilled", reference, refilledAtKm };
+}
+
+/** Below 1% either way the dashboard is "acertando". */
+export const RANGE_ACCURATE_BELOW = 0.01;
+
+export type RangeComparison = {
+  /** Kilometres driven since the reference. */
+  drivenKm: number;
+  /** How much the dashboard's range went down (negative if it went up). */
+  dropKm: number;
+  /** (drop − driven) / driven: positive when the dashboard takes off more. */
+  error: number;
+  verdict: "over" | "under" | "accurate";
+};
+
+/**
+ * The dashboard's range now against the reference: did it go down as much as
+ * the car was driven? Needs some distance driven (`now` past `ref`).
+ */
+export function compareRange(
+  ref: RangePoint,
+  now: RangePoint,
+): RangeComparison {
+  assertInteger(ref.odometerKm, "odometerKm", 0);
+  assertInteger(now.odometerKm, "odometerKm", 0);
+  assertInteger(ref.rangeKm, "rangeKm", 0);
+  assertInteger(now.rangeKm, "rangeKm", 0);
+  const drivenKm = now.odometerKm - ref.odometerKm;
+  if (drivenKm <= 0) {
+    throw new RangeError(
+      `now.odometerKm must be above ref.odometerKm (received ${now.odometerKm} <= ${ref.odometerKm})`,
+    );
+  }
+  const dropKm = ref.rangeKm - now.rangeKm;
+  const error = (dropKm - drivenKm) / drivenKm;
+  return {
+    drivenKm,
+    dropKm,
+    error,
+    verdict:
+      Math.abs(error) < RANGE_ACCURATE_BELOW
+        ? "accurate"
+        : error > 0
+          ? "over"
+          : "under",
+  };
+}
+
+/**
+ * Fuel left by the car's average consumption: the tank minus what was burned
+ * since the last full tank (no fill-up after it). Null without the data or
+ * when the estimate runs out.
+ */
+export function estimateFuelLeft(input: {
+  tankMl: number | null;
+  kmPerLiter: number | null;
+  lastFullTankOdometerKm: number | null;
+  nowOdometerKm: number;
+}): { litersMl: number; km: number } | null {
+  const { tankMl, kmPerLiter, lastFullTankOdometerKm, nowOdometerKm } = input;
+  if (
+    !tankMl ||
+    tankMl <= 0 ||
+    kmPerLiter === null ||
+    !Number.isFinite(kmPerLiter) ||
+    kmPerLiter <= 0 ||
+    lastFullTankOdometerKm === null ||
+    nowOdometerKm < lastFullTankOdometerKm
+  ) {
+    return null;
+  }
+  const burnedMl =
+    ((nowOdometerKm - lastFullTankOdometerKm) * 1000) / kmPerLiter;
+  const litersMl = Math.round(tankMl - burnedMl);
+  if (litersMl <= 0) return null;
+  return { litersMl, km: (litersMl * kmPerLiter) / 1000 };
+}

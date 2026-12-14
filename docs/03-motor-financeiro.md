@@ -798,6 +798,18 @@ erro     = (autonomia do painel − km reais) / km reais      (positivo: o paine
 
 `erro médio` é a média com sinal; `erro médio absoluto`, a de |erro|. Sem capacidade do tanque, não há leituras. Texto: |erro médio| < 1% é "O painel acerta".
 
+### 15.4.1 Comparar a autonomia agora (v0.31.0)
+
+`rangeReference(abastecimentos, leituras, odômetro agora?)` escolhe a **referência**: a mais recente, por odômetro, entre as leituras salvas e os tanques cheios com autonomia anotada (a leitura vence o empate). Se um abastecimento tem odômetro maior que o da referência (e até o de agora, quando dado), o tanque foi reabastecido e a comparação não vale ("abasteceu depois"). Sem referência, "sem leitura anterior".
+
+```
+rodou   = odômetro agora − odômetro da referência           (exige > 0)
+baixou  = autonomia da referência − autonomia agora         (negativo se subiu)
+erro    = (baixou − rodou) / rodou                           (positivo: o painel desconta mais do que o carro roda)
+```
+
+|erro| < 1% é "acertando". Estimativa de combustível (`estimateFuelLeft`), só com tanque, km/l médio e o último abastecimento sendo tanque cheio: `litros restantes = tanque − km desde esse tanque / km/l` e `km = litros · km/l`; sem os dados, ou se der menos que zero, a linha some. O odômetro agora não pode ser menor que o maior entre as leituras e os abastecimentos.
+
 ### 15.5 Calculadoras
 
 - **Viagem**: `litros = distância · (2 se ida e volta) / km/l`, em ml (`round`); `total = totalFromPrice(ml, preço)`.
