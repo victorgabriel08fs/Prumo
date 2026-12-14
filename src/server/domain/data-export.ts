@@ -34,6 +34,7 @@ import {
   creditCardDetails,
   featureFlagOverrides,
   finAccounts,
+  fuelFillUps,
   goals,
   habitChecks,
   habits,
@@ -66,6 +67,7 @@ import {
   user,
   userSettings,
   userTips,
+  vehicles,
   weeklyFocus,
 } from "@/server/db/schema";
 import packageJson from "../../../package.json";
@@ -110,6 +112,8 @@ export const EXPORTED_USER_TABLES = [
   "personal_goal_steps",
   "journal_entries",
   "weekly_focus",
+  "vehicles",
+  "fuel_fill_ups",
 ] as const;
 
 /** Tables with a user_id column left out, and why. */
@@ -161,6 +165,13 @@ const {
   goalId: _stepGoal,
   ...stepColumns
 } = getTableColumns(personalGoalSteps);
+
+const { userId: _vehicleUser, ...vehicleColumns } = getTableColumns(vehicles);
+const {
+  userId: _fillUpUser,
+  vehicleId: _fillUpVehicle,
+  ...fillUpColumns
+} = getTableColumns(fuelFillUps);
 
 /** Groups every `[key, value]` row into a map of lists. */
 function groupBy<K, V>(rows: readonly [K, V][]): Map<K, V[]> {
@@ -331,6 +342,21 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
 
   const sharing = await readSharing(tx, userId);
   const assistant = await readAssistant(tx, userId);
+  // Veículos: kept and exported whatever the flag says.
+  const vehicleRows = await tx
+    .select(vehicleColumns)
+    .from(vehicles)
+    .where(eq(vehicles.userId, userId))
+    .orderBy(vehicles.createdAt);
+  const fillUpsByVehicle = groupBy(
+    (
+      await tx
+        .select({ vehicleId: fuelFillUps.vehicleId, row: fillUpColumns })
+        .from(fuelFillUps)
+        .where(eq(fuelFillUps.userId, userId))
+        .orderBy(fuelFillUps.occurredOn, fuelFillUps.odometerKm)
+    ).map(({ vehicleId, row }) => [vehicleId, row] as const),
+  );
 
   const [password] = await tx
     .select({ id: account.id })
@@ -417,6 +443,10 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
     flagOverrides,
     sharing,
     assistant,
+    vehicles: vehicleRows.map((row) => ({
+      ...row,
+      fillUps: fillUpsByVehicle.get(row.id) ?? [],
+    })),
     access: {
       hasPassword: password !== undefined,
       passkeys,

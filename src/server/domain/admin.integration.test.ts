@@ -948,6 +948,20 @@ describe("deleting an account", () => {
       goalId: personalGoal.id,
       title: "Marcar a prova",
     });
+    // A vehicle and its fill-up (Veículos: they go with the account).
+    const [vehicle] = await m.db
+      .insert(s.vehicles)
+      .values({ userId: rui, name: "Onix", fuel: "flex" })
+      .returning({ id: s.vehicles.id });
+    await m.db.insert(s.fuelFillUps).values({
+      userId: rui,
+      vehicleId: vehicle.id,
+      occurredOn: "2026-10-01",
+      odometerKm: 10_000,
+      litersMl: 40_000,
+      totalCents: 23_600,
+      fuel: "gasoline",
+    });
     await m.db.insert(s.passkey).values({
       id: "passkey-rui",
       publicKey: "chave",

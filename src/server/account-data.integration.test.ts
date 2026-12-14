@@ -147,6 +147,31 @@ beforeAll(async () => {
     .insert(s.transactionTags)
     .values({ transactionId: brunoTxn?.id ?? "", tagId: brunoTagId });
 
+  // A vehicle with a fill-up each (Veículos: exported and deleted with the
+  // account, whatever the flag says).
+  for (const who of [ANA, BRUNO]) {
+    const [vehicle] = await m.db
+      .insert(s.vehicles)
+      .values({
+        userId: who.id,
+        name: who === ANA ? "Onix da Ana" : "Moto do Bruno",
+        kind: who === ANA ? "car" : "motorcycle",
+        fuel: "flex",
+        tankMl: 44_000,
+        initialOdometerKm: 10_000,
+      })
+      .returning({ id: s.vehicles.id });
+    await m.db.insert(s.fuelFillUps).values({
+      userId: who.id,
+      vehicleId: vehicle?.id ?? "",
+      occurredOn: "2026-10-01",
+      odometerKm: 10_100,
+      litersMl: 40_000,
+      totalCents: 236_00,
+      fuel: "gasoline",
+    });
+  }
+
   // Bruno's secrets, which must never reach the archive.
   const now = new Date();
   await m.db.insert(s.session).values({
@@ -514,6 +539,38 @@ describe("exporting all of one's data", () => {
     expect(text).not.toContain("Presente surpresa");
   });
 
+  it("brings the vehicles and fill-ups, only the person's, without the user id", async () => {
+    const data = await exportOf(ANA.id);
+    expect(data.vehicles).toEqual([
+      expect.objectContaining({
+        name: "Onix da Ana",
+        kind: "car",
+        tankMl: 44_000,
+        fillUps: [
+          expect.objectContaining({
+            odometerKm: 10_100,
+            litersMl: 40_000,
+            totalCents: 236_00,
+            fuel: "gasoline",
+            transactionId: null,
+          }),
+        ],
+      }),
+    ]);
+    const text = JSON.stringify(data.vehicles);
+    expect(text).not.toContain("Moto do Bruno");
+    expect(text).not.toContain("userId");
+    expect(m.exporter.EXPORTED_USER_TABLES).toEqual(
+      expect.arrayContaining(["vehicles", "fuel_fill_ups"]),
+    );
+    const ctx = await m.context.getUserContext(ANA.id, { now: Date.now() });
+    const { bytes } = await m.exporter.buildAccountDataArchive(ctx);
+    const readme = strFromU8(
+      unzipSync(bytes)["LEIA-ME.txt"] ?? new Uint8Array(),
+    );
+    expect(readme).toContain("“vehicles” traz seus veículos e abastecimentos.");
+  });
+
   it("never holds a token, a password hash, a passkey key or a push endpoint", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);
@@ -720,6 +777,10 @@ describe("deleting one's own account", () => {
     );
     expect(jar.deleted).toEqual([]);
     expect((await rowsOf(BRUNO.id)).transactions).toBe(1);
+    expect(await rowsOf(BRUNO.id)).toMatchObject({
+      vehicles: 1,
+      fuel_fill_ups: 1,
+    });
 
     const done = await m.actions.deleteOwnAccountAction({
       confirmEmail: " BRUNO@exemplo.com ",

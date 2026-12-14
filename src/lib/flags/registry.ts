@@ -124,6 +124,15 @@ export const FLAGS = {
     owner: "Segurança",
     since: "2026-12-03",
   },
+  veiculos: {
+    label: "Veículos",
+    grammar: { gender: "masculine", plural: true },
+    description:
+      "Cadastrar carros e motos, registrar abastecimentos (com lançamento opcional no extrato) e ver consumo em km/l, custo por km, gasto por mês e a precisão da autonomia do painel, na barra lateral, em Ajustes › Organização e ao segurar o +. Quando desligado, a área some, as páginas respondem 404 e o servidor recusa as ações; os veículos e abastecimentos ficam guardados.",
+    defaultValue: false,
+    owner: "Veículos",
+    since: "2026-12-14",
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FLAGS;
