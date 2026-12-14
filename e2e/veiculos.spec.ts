@@ -111,6 +111,33 @@ test.describe("Ana, com a flag", () => {
     await expect(page).toHaveURL(/\/veiculos$/, { timeout: 30_000 });
   });
 
+  test("Abastecer na Nova transação leva à folha de novo abastecimento", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto("/inicio");
+    await fab(page).click();
+    const dialog = sheet(page);
+    await expect(
+      dialog.getByRole("heading", { name: "Nova transação" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await dialog.getByRole("radio", { name: "Abastecer" }).click();
+    // Choosing does not navigate: the block explains and offers the button.
+    await expect(
+      dialog.getByText(
+        "Abastecimento tem litros, odômetro e consumo do carro.",
+      ),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/inicio/);
+    await expectNoHorizontalScroll(page, "Nova transação, Abastecer");
+    await dialog.getByRole("link", { name: "Registrar abastecimento" }).click();
+    await expect(
+      sheet(page).getByRole("heading", { name: "Novo abastecimento" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+  });
+
   test("cria um veículo flex e mede o consumo entre dois tanques cheios", async ({
     page,
   }) => {
