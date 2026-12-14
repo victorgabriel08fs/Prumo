@@ -362,12 +362,12 @@ test.describe("Ana, com a flag", () => {
     const dialog = sheet(page);
     await dialog.getByLabel("Distância").fill("300");
     await dialog.getByLabel("Consumo").fill("12");
-    // The price starts as the last one paid ("5,990"). Tapping it should select
-    // it all, but DecimalField with padDigits loses the selection on focus (bug
-    // reported to the dev), so the field is emptied first.
+    // The price starts as the last one paid ("5,990"). Tapping it selects it
+    // all, so typing replaces it.
     const price = dialog.getByLabel("Preço por litro");
-    await price.fill("");
-    await price.fill("5,899");
+    await price.click();
+    await page.keyboard.type("5,899");
+    await expect(price).toHaveValue("5,899");
     const result = dialog.getByRole("status");
     await expect(result).toContainText("Cerca de 25,0 l");
     await expect(result.locator('[data-slot="money"]')).toContainText("147,48");
@@ -378,14 +378,15 @@ test.describe("Ana, com a flag", () => {
     await expect(sheet(page)).toBeHidden();
 
     await page.getByRole("button", { name: "Etanol ou gasolina?" }).click();
-    // Same as above: the prefilled prices are emptied before typing.
+    // Same as above: tapping a prefilled price selects it.
     for (const [label, value] of [
       ["Preço do etanol", "4,09"],
       ["Preço da gasolina", "5,89"],
     ]) {
       const field = sheet(page).getByLabel(label);
-      await field.fill("");
-      await field.fill(value);
+      await field.click();
+      await page.keyboard.type(value);
+      await expect(field).toHaveValue(value);
     }
     await expect(sheet(page).getByRole("status")).toContainText(
       /O etanol (custa|compensa)/,

@@ -278,7 +278,6 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 - [x] Consumo em km/l entre dois tanques cheios, custo por km, gasto por mês, preço médio e precisão da autonomia do painel, em `src/lib/finance/fuel.ts` (docs/03 §15); calculadoras de viagem e de etanol ou gasolina, só no cliente.
 - [x] Tabelas `vehicles` e `fuel_fill_ups` (migração `0034`), "Exportar todos os dados" (`vehicles`, com os abastecimentos dentro) e exclusão de conta por cascade; novidade `novidade-veiculos`.
 - [x] Testes: `fuel.test.ts` (com fast-check), `format/fuel`, `vehicles/form`, `components/vehicles/model`, `nav-items`, `tips/registry`, paridade do schema, integração (`vehicles.integration.test.ts`, `vehicles-actions.integration.test.ts`, `account-data.integration.test.ts`) e e2e (`e2e/veiculos.spec.ts`; `assistente-atalhos` ganhou o "Abastecer" no menu da Ana). Docs: 01 §6.2, §6.3, §7.2, §11.8 e §11.10; 02 §4.1, §6.14, §6.16, nova §6.21, §7, §10.1 e §10.4; 03 §15.
-- [ ] Defeito aberto: nos campos de preço por litro (`DecimalField` com `padDigits`), tocar no campo já preenchido não seleciona o valor (o `select()` do foco se perde quando o texto passa de "5,990" para "5,99"), e digitar acrescenta ("5,995,899"). Afeta "Preço por litro" do abastecimento e das calculadoras. O e2e esvazia o campo antes de digitar.
 - Fica de fora: ver "Ideias para o futuro › Veículos: custos além do combustível".
 
 ### Tela de desbloqueio redesenhada (versão 0.28.1) — 09/12/2026

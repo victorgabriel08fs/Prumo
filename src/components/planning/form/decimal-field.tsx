@@ -81,6 +81,15 @@ export function DecimalField({
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = `${id}-error`;
   const bounds = { min, max };
+  // Text shown while the field is not being edited. Focus keeps the same text
+  // as the draft, so the selection made on focus survives the next render.
+  const restingText =
+    padDigits && value !== null
+      ? formatDecimalInput(value, digits).replace(
+          /^([^,]*)(?:,(\d*))?$/,
+          (_, int, frac = "") => `${int},${frac.padEnd(digits, "0")}`,
+        )
+      : formatDecimalInput(value, digits);
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -116,24 +125,11 @@ export function DecimalField({
             inputMode={inputMode}
             autoComplete="off"
             enterKeyHint="done"
-            value={
-              showDraft && draft
-                ? draft.text
-                : padDigits && value !== null
-                  ? formatDecimalInput(value, digits).replace(
-                      /^([^,]*)(?:,(\d*))?$/,
-                      (_, int, frac = "") =>
-                        `${int},${frac.padEnd(digits, "0")}`,
-                    )
-                  : formatDecimalInput(value, digits)
-            }
+            value={showDraft && draft ? draft.text : restingText}
             onFocus={(event) => {
               setFocused(true);
               if (!showDraft) {
-                setDraft({
-                  text: formatDecimalInput(value, digits),
-                  reported: value,
-                });
+                setDraft({ text: restingText, reported: value });
               }
               event.currentTarget.select();
             }}
