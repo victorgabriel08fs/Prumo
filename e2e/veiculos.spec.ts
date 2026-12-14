@@ -111,33 +111,6 @@ test.describe("Ana, com a flag", () => {
     await expect(page).toHaveURL(/\/veiculos$/, { timeout: 30_000 });
   });
 
-  test("Abastecer na Nova transação leva à folha de novo abastecimento", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
-    await page.goto("/inicio");
-    await fab(page).click();
-    const dialog = sheet(page);
-    await expect(
-      dialog.getByRole("heading", { name: "Nova transação" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await dialog.getByRole("radio", { name: "Abastecer" }).click();
-    // Choosing does not navigate: the block explains and offers the button.
-    await expect(
-      dialog.getByText(
-        "Abastecimento tem litros, odômetro e consumo do carro.",
-      ),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/inicio/);
-    await expectNoHorizontalScroll(page, "Nova transação, Abastecer");
-    await dialog.getByRole("link", { name: "Registrar abastecimento" }).click();
-    await expect(
-      sheet(page).getByRole("heading", { name: "Novo abastecimento" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await page.keyboard.press("Escape");
-    await expect(sheet(page)).toBeHidden();
-  });
-
   test("cria um veículo flex e mede o consumo entre dois tanques cheios", async ({
     page,
   }) => {
@@ -487,6 +460,50 @@ test.describe("Ana, com a flag", () => {
       .getByRole("button", { name: /Excluir a leitura de 33\.700/ })
       .click();
     await expect(page.getByText("Leitura excluída.")).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test("Abastecer na Nova transação registra o abastecimento ali mesmo", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto("/inicio");
+    await fab(page).click();
+    const dialog = sheet(page);
+    await expect(
+      dialog.getByRole("heading", { name: "Nova transação" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await dialog.getByRole("radio", { name: "Abastecer" }).click();
+    // Choosing does not navigate: the fill-up form loads inside the sheet.
+    const vehiclePicker = dialog.getByLabel("Veículo", { exact: true });
+    await expect(vehiclePicker).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/inicio/);
+    await expect(
+      dialog.getByRole("heading", { name: "Nova transação" }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page, "Nova transação, Abastecer");
+
+    // Two vehicles (Onix and Gol E2E): the person picks one.
+    await vehiclePicker.selectOption({ label: "Gol E2E" });
+    await dialog.getByLabel("Odômetro", { exact: true }).fill("11500");
+    await dialog.getByLabel("Litros", { exact: true }).fill("10");
+    await dialog.getByLabel("Valor total", { exact: true }).fill("60,00");
+    await expect(dialog.getByLabel("Preço por litro")).toHaveValue("6,000");
+    await dialog
+      .getByRole("radio", { name: "Não lançar", exact: true })
+      .click();
+    await page.addStyleTag({ content: BIG_TEXT });
+    await expectNoHorizontalScroll(page, "Nova transação, Abastecer a 200%");
+    await dialog.getByRole("button", { name: "Salvar abastecimento" }).click();
+    await expect(page.getByText("Abastecimento salvo.")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(dialog).toBeHidden();
+
+    await page.goto("/veiculos");
+    await page.getByRole("link", { name: /Gol E2E/ }).click();
+    await expect(page.getByRole("button", { name: /11\.500 km/ })).toBeVisible({
       timeout: 30_000,
     });
   });

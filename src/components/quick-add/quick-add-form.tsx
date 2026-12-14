@@ -73,6 +73,7 @@ import {
 import { HAPTIC, vibrate } from "./haptics";
 import { Keypad } from "./keypad";
 import { MoreOptions } from "./more-options";
+import { useQuickAddFuel } from "./quick-add-fuel";
 import { applyTextResult, filledSummary } from "./text-entry";
 import { TextEntryField } from "./text-entry-field";
 import { TEXT_FIELDS } from "./text-fields";
@@ -222,9 +223,11 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
   const noAccounts = accounts.length === 0;
   // Keypad docked in the footer when it fits; else under the amount, with the
   // whole sheet scrolling. With the system keyboard up nothing is pinned.
-  const keypadShown = keypadVisible && !noAccounts;
+  const keypadShown = keypadVisible && !noAccounts && !fuelChosen;
   const { docked, top, topRef } = useKeypadDock(open && keypadShown && isPhone);
-  const pinTop = !isPhone || noAccounts || (keypadVisible && docked);
+  // "Abastecer": type pinned, the form scrolls, its button stays in the footer.
+  const pinTop =
+    !isPhone || noAccounts || fuelChosen || (keypadVisible && docked);
   const pinTopRef = useRef(pinTop);
   pinTopRef.current = pinTop;
   const topElRef = useRef<HTMLDivElement | null>(null);
@@ -510,16 +513,18 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
   const amountMessage =
     amountError ?? (nothingTyped ? "Digite um valor" : null);
 
-  // A link, not router.push after closing: the sheet closes once the URL has
-  // changed (quick-add-sheet.tsx), so its back-to-close never steps over it.
-  const fuelFooter = (
-    <Button asChild size="lg" className="w-full">
-      <Link href="/veiculos?abastecer=1">Registrar abastecimento</Link>
-    </Button>
-  );
+  // Not the entry's draft: whatever was typed there waits for the next opening.
+  const fuelPanel = useQuickAddFuel({
+    active: fuelChosen,
+    openedAt,
+    onSaved: () => {
+      vibrate(HAPTIC.success);
+      closeQuickAdd();
+    },
+  });
 
   const footer = fuelChosen ? (
-    fuelFooter
+    fuelPanel.footer
   ) : (
     <>
       {keypadShown && (docked || !isPhone) ? (
@@ -579,7 +584,7 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
           />
         )}
       </div>
-      {keypadShown && isPhone && !docked && !fuelChosen ? (
+      {keypadShown && isPhone && !docked ? (
         <Keypad onKey={pressKey} className="pointer-fine:hidden" />
       ) : null}
     </>
@@ -638,9 +643,7 @@ export function QuickAddContent({ data }: { data: QuickAddSheetData }) {
       ) : null}
 
       {fuelChosen ? (
-        <p className="text-body text-fg-2">
-          Abastecimento tem litros, odômetro e consumo do carro.
-        </p>
+        fuelPanel.body
       ) : noAccounts ? (
         <NoAccounts />
       ) : (
