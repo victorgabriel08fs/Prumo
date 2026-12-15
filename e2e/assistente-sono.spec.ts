@@ -4,7 +4,7 @@ import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE, markRecapSeen, RAFA_EMAIL, RAFA_PASSWORD } from "./demo";
 import { chooseTheme } from "./theme";
 
-// Assistente, sono e energia (doc 02 §6.21), behind assistente_pessoal. The
+// Assistente, aba Sono (doc 02 §6.21), behind assistente_pessoal. The
 // demo gives Ana about 60 nights over the last 75, none for today: her Início
 // asks about the night. Bruno has no flag (404); Rafa has it and no consent.
 
@@ -102,9 +102,15 @@ test.describe("Ana, com a flag", () => {
     page,
   }) => {
     await page.goto("/assistente/sono");
+    const nav = page.getByRole("navigation", { name: "Seções do Assistente" });
+    await expect(nav.getByRole("link", { name: "Sono" })).toHaveAttribute(
+      "aria-current",
+      "page",
+      { timeout: 30_000 },
+    );
     await expect(
-      page.getByRole("heading", { name: "Sono e energia", level: 1 }),
-    ).toBeVisible({ timeout: 30_000 });
+      page.getByRole("heading", { name: "Sono", level: 2, exact: true }),
+    ).toBeAttached();
 
     // Today: saved at the Início, or here when it was too early for it.
     const today = page.getByRole("region", { name: "Como foi a noite?" });
@@ -145,6 +151,33 @@ test.describe("Ana, com a flag", () => {
       patterns.getByText("Mostram o que anda junto, não o que causa o quê."),
     ).toBeVisible();
     await expect(patterns.getByText(/\bporque\b|faz você/i)).toHaveCount(0);
+
+    // The chart: the nights can be walked with the keyboard.
+    const chart = page.getByRole("region", { name: "Horas por noite" });
+    await expect(chart).toBeVisible();
+    await expect(chart.getByText("Média por noite")).toBeVisible();
+    const slider = chart.getByRole("slider", { name: "Percorrer as noites" });
+    await slider.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(chart.getByText("Média por noite")).toBeHidden();
+    await expect(chart.getByText("Ontem")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(chart.getByText("Média por noite")).toBeVisible();
+    await chart.getByRole("button", { name: "Ver como tabela" }).click();
+    await expect(
+      chart.getByRole("table", {
+        name: "Horas de sono por noite nos últimos 30 dias",
+      }),
+    ).toBeVisible();
+    await chart.getByRole("button", { name: "Ver como gráfico" }).click();
+    await expect(slider).toBeVisible();
+
+    // The analyses are careful too.
+    const insights = page.getByRole("region", {
+      name: "Como você tem dormido",
+    });
+    await expect(insights).toBeVisible();
+    await expect(insights.getByText(/\bporque\b|faz você/i)).toHaveCount(0);
 
     // Edit yesterday.
     const yesterday = page.getByRole("button", { name: /Ontem/ });
@@ -190,13 +223,19 @@ test.describe("Ana, com a flag", () => {
     await expect(
       page.getByRole("heading", { name: "Assistente", level: 1 }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/^Noite: /).first()).toBeVisible();
+    await expect(
+      page.getByText(/^Noite: |^Como foi a noite\?$/).first(),
+    ).toBeVisible();
+    await expect(page.getByText(/média de 7 dias/i).first()).toBeVisible();
 
+    // The sleep left the Humor tab (it has its own).
     await page.goto("/assistente/humor");
-    const card = page.getByRole("region", { name: "Sono e energia" });
-    await expect(card).toBeVisible({ timeout: 30_000 });
-    await card.getByRole("link").first().click();
-    await expect(page).toHaveURL(/\/assistente\/sono$/);
+    await expect(
+      page.getByRole("heading", { name: "Humor", level: 2, exact: true }),
+    ).toBeAttached({ timeout: 30_000 });
+    await expect(
+      page.getByRole("region", { name: "Sono e energia" }),
+    ).toHaveCount(0);
 
     await page.goto("/assistente/semana");
     const week = page.getByRole("region", { name: "Sono e energia" });
@@ -216,6 +255,9 @@ test.describe("Ana, com a flag", () => {
       await expect(page.getByRole("region", { name: "Padrões" })).toBeVisible({
         timeout: 30_000,
       });
+      await expect(
+        page.getByRole("region", { name: "Horas por noite" }),
+      ).toBeVisible();
       await settleRows(page);
       await expectNoA11yViolations(page);
     });
