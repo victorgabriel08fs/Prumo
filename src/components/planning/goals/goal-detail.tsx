@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { ChartViewSwitch } from "@/components/charts/chart-view-switch";
+import { dashStyle } from "@/components/charts/dash";
 import { DataTable } from "@/components/charts/data-table";
 import { monthYearLabel } from "@/components/charts/format";
 import { LegendSwatch } from "@/components/charts/legend";
@@ -44,11 +45,7 @@ import {
   projectionSentence,
   type Segment,
 } from "./model";
-import {
-  dashStyle,
-  GoalProjectionChart,
-  PROJECTION_COLOR,
-} from "./projection-chart";
+import { GoalProjectionChart, PROJECTION_COLOR } from "./projection-chart";
 import { GoalStatusPill } from "./status-pill";
 
 export type GoalDetailData = GoalCardData & {

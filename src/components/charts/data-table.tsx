@@ -28,6 +28,8 @@ type DataTableProps = {
    * by default. Only with `maxHeightClassName`.
    */
   regionLabel?: string;
+  /** Tighter cells that may wrap, for tables with many text columns on a phone. */
+  compact?: boolean;
   className?: string;
 };
 
@@ -41,6 +43,7 @@ export function DataTable({
   rows,
   maxHeightClassName,
   regionLabel,
+  compact,
   className,
 }: DataTableProps) {
   // A region that scrolls takes the focus, so the keyboard can scroll it too
@@ -72,6 +75,7 @@ export function DataTable({
                 scope="col"
                 className={cn(
                   "sticky top-0 z-1 border-b border-border bg-surface py-2 text-overline uppercase text-fg-3",
+                  compact && "pl-1 first:pl-0",
                   column.align === "end" ? "text-right" : "text-left",
                 )}
               >
@@ -88,7 +92,10 @@ export function DataTable({
             >
               <th
                 scope="row"
-                className="py-2 pr-2 text-left font-semibold break-words text-fg-2"
+                className={cn(
+                  "py-2 text-left font-semibold break-words text-fg-2",
+                  compact ? "pr-1 whitespace-nowrap" : "pr-2",
+                )}
               >
                 {row.header}
               </th>
@@ -100,7 +107,8 @@ export function DataTable({
                     // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
                     key={index}
                     className={cn(
-                      "py-2 pl-2 whitespace-nowrap",
+                      "py-2 pl-2",
+                      compact ? "pl-1" : "whitespace-nowrap",
                       column?.align === "start" ? "text-left" : "text-right",
                       strong ? "font-bold text-fg" : "text-fg-2",
                     )}

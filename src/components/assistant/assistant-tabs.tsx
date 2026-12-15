@@ -7,6 +7,7 @@ import { SegmentedLinks } from "@/components/ui/segmented-control";
 const TABS = [
   { href: "/assistente", label: "Resumo" },
   { href: "/assistente/humor", label: "Humor" },
+  { href: "/assistente/sono", label: "Sono" },
   { href: "/assistente/habitos", label: "Hábitos" },
   { href: "/assistente/metas", label: "Metas" },
   { href: "/assistente/diario", label: "Diário" },

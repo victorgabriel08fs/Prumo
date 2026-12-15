@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 
-// Assistente tabs: Resumo · Humor · Hábitos · Metas · Diário (Ana has the flag).
+// Assistente tabs: Resumo · Humor · Sono · Hábitos · Metas · Diário (Ana has the flag).
 
 const TABS = [
   { label: "Resumo", path: "/assistente" },
   { label: "Humor", path: "/assistente/humor" },
+  { label: "Sono", path: "/assistente/sono" },
   { label: "Hábitos", path: "/assistente/habitos" },
   { label: "Metas", path: "/assistente/metas" },
   { label: "Diário", path: "/assistente/diario" },
@@ -92,7 +93,7 @@ test.describe("Ana, abas do Assistente", () => {
     }
   });
 
-  test("as 5 abas ficam numa linha a 360px", async ({ page }) => {
+  test("as 6 abas ficam numa linha a 360px", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto("/assistente");
     const nav = page.getByRole("navigation", { name: "Seções do Assistente" });
@@ -106,6 +107,8 @@ test.describe("Ana, abas do Assistente", () => {
         .boundingBox();
       if (!box) throw new Error(`sem caixa para ${tab.label}`);
       tops.push(Math.round(box.y));
+      // Nenhum rótulo quebra: o link continua com a altura de uma linha.
+      expect(box.height).toBeLessThan(40);
     }
     expect(new Set(tops).size).toBe(1);
   });
