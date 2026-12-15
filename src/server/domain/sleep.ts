@@ -5,6 +5,12 @@
 import { and, between, desc, eq, gte, lt } from "drizzle-orm";
 import { addDays, iso } from "@/lib/finance";
 import {
+  SLEEP_ANALYSIS_DAYS,
+  type SleepAnalysis,
+  type SleepPeriodStats,
+  sleepAnalysis,
+} from "@/lib/sleep/analysis";
+import {
   isSleepLevel,
   isSleepMinutes,
   SLEEP_DEFAULT_LOOKBACK_DAYS,
@@ -140,17 +146,24 @@ export async function deleteSleepEntry(
 
 export type SleepHistoryDay = { day: string; entry: SleepEntry | null };
 
+function historyFrom(
+  ctx: UserContext,
+  entries: readonly SleepEntry[],
+): SleepHistoryDay[] {
+  const byDay = new Map(entries.map((entry) => [entry.day, entry]));
+  return Array.from({ length: SLEEP_HISTORY_DAYS }, (_, offset) => {
+    const day = daysAgo(ctx, offset);
+    return { day, entry: byDay.get(day) ?? null };
+  });
+}
+
 /** The last SLEEP_HISTORY_DAYS days, today first, with or without an entry. */
 export async function sleepHistory(
   ctx: UserContext,
 ): Promise<SleepHistoryDay[]> {
   const from = daysAgo(ctx, SLEEP_HISTORY_DAYS - 1);
   const entries = await listSleepEntries(ctx, { from, to: ctx.todayIso });
-  const byDay = new Map(entries.map((entry) => [entry.day, entry]));
-  return Array.from({ length: SLEEP_HISTORY_DAYS }, (_, offset) => {
-    const day = daysAgo(ctx, offset);
-    return { day, entry: byDay.get(day) ?? null };
-  });
+  return historyFrom(ctx, entries);
 }
 
 /**
@@ -182,22 +195,71 @@ export type SleepGlance = {
   days: number;
 };
 
-/** The last SLEEP_GLANCE_DAYS days, today included. */
-export async function sleepGlance(ctx: UserContext): Promise<SleepGlance> {
-  const entries = await listSleepEntries(ctx, {
-    from: daysAgo(ctx, SLEEP_GLANCE_DAYS - 1),
-    to: ctx.todayIso,
-  });
-  const count = entries.length;
+function glanceFrom(
+  ctx: UserContext,
+  entries: readonly SleepEntry[],
+): SleepGlance {
+  const from = daysAgo(ctx, SLEEP_GLANCE_DAYS - 1);
+  const recent = entries.filter(
+    (entry) => entry.day >= from && entry.day <= ctx.todayIso,
+  );
+  const count = recent.length;
   const mean = (pick: (entry: SleepEntry) => number) =>
     count === 0
       ? null
-      : entries.reduce((total, entry) => total + pick(entry), 0) / count;
+      : recent.reduce((total, entry) => total + pick(entry), 0) / count;
   return {
     averageMinutes: mean((entry) => entry.minutes),
     averageQuality: mean((entry) => entry.quality),
     averageEnergy: mean((entry) => entry.energy),
     recorded: count,
     days: SLEEP_GLANCE_DAYS,
+  };
+}
+
+/** The last SLEEP_GLANCE_DAYS days, today included. */
+export async function sleepGlance(ctx: UserContext): Promise<SleepGlance> {
+  const entries = await listSleepEntries(ctx, {
+    from: daysAgo(ctx, SLEEP_GLANCE_DAYS - 1),
+    to: ctx.todayIso,
+  });
+  return glanceFrom(ctx, entries);
+}
+
+export type SleepOverview = {
+  /** The last SLEEP_HISTORY_DAYS days, today first. */
+  history: SleepHistoryDay[];
+  /** The last SLEEP_GLANCE_DAYS days. */
+  glance: SleepGlance;
+  /** The last 30 days (the chart and the tiles). */
+  month: SleepPeriodStats;
+  analysis: SleepAnalysis;
+};
+
+/**
+ * One read of the last SLEEP_ANALYSIS_DAYS days (read-only, scoped by the
+ * session user) feeding the history, the 7 days, the chart and the analyses.
+ */
+export async function sleepOverviewOf(
+  ctx: UserContext,
+): Promise<SleepOverview> {
+  const entries = await listSleepEntries(ctx, {
+    from: daysAgo(ctx, SLEEP_ANALYSIS_DAYS - 1),
+    to: ctx.todayIso,
+  });
+  const analysis = sleepAnalysis({
+    nights: entries.map((entry) => ({
+      date: entry.day,
+      minutes: entry.minutes,
+      quality: entry.quality,
+      energy: entry.energy,
+    })),
+    todayIso: ctx.todayIso,
+  });
+  return {
+    history: historyFrom(ctx, entries),
+    glance: glanceFrom(ctx, entries),
+    month: analysis.month,
+    analysis,
   };
 }

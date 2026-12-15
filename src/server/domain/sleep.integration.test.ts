@@ -181,3 +181,53 @@ describe("sleepPatternsOf", () => {
     expect(result.patterns.map((p) => p.id)).toContain("short_sleep:mood");
   });
 });
+
+describe("sleepOverviewOf", () => {
+  it("gives the same history and 7 days as the separate reads", async () => {
+    const overview = await d.sleep.sleepOverviewOf(ana);
+    expect(overview.history).toEqual(await d.sleep.sleepHistory(ana));
+    expect(overview.glance).toEqual(await d.sleep.sleepGlance(ana));
+  });
+
+  it("counts the month from the person's own nights only", async () => {
+    const overview = await d.sleep.sleepOverviewOf(ana);
+    const own = await d.sleep.listSleepEntries(ana, {
+      from: "2026-09-15",
+      to: "2026-10-14",
+    });
+    expect(overview.month.nights).toBe(own.length);
+    expect(overview.analysis.month.nights).toBe(own.length);
+    // Bruno's 10h night of today never reaches Ana.
+    expect(overview.history[0]?.entry).toBeNull();
+    expect(overview.month.nights).toBeGreaterThan(0);
+  });
+
+  it("reads 90 days back, today included: the 89th day enters, the 90th not", async () => {
+    await db.insert(schema.user).values([
+      { id: "carla", name: "Carla", email: "carla@exemplo.com" },
+      { id: "dani", name: "Dani", email: "dani@exemplo.com" },
+    ]);
+    const carla = await d.context.getUserContext("carla", { now: NOW });
+    const dani = await d.context.getUserContext("dani", { now: NOW });
+    // 2026-07-17 is 89 days before 2026-10-14.
+    const days = (from: number) =>
+      Array.from({ length: 5 }, (_, i) => `2026-07-${from + i}`);
+    for (const day of days(17)) {
+      await d.sleep.saveSleepEntry(carla, night(day, 480, 5, 5));
+    }
+    for (const day of days(22)) {
+      await d.sleep.saveSleepEntry(carla, night(day, 300, 1, 1));
+    }
+    // Dani's 7h nights end on the 90th day and before: out of the window.
+    for (const day of days(12)) {
+      await d.sleep.saveSleepEntry(dani, night(day, 480, 5, 5));
+    }
+    for (const day of days(22)) {
+      await d.sleep.saveSleepEntry(dani, night(day, 300, 1, 1));
+    }
+    expect(
+      (await d.sleep.sleepOverviewOf(carla)).analysis.energy,
+    ).toMatchObject({ enoughNights: 5, shortNights: 5 });
+    expect((await d.sleep.sleepOverviewOf(dani)).analysis.energy).toBeNull();
+  });
+});
