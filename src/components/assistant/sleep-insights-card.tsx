@@ -59,7 +59,7 @@ export function SleepInsightsCard({ analysis }: { analysis: SleepAnalysis }) {
       caption: "noites",
     },
     {
-      label: "Constância",
+      label: "Ritmo",
       value: regularity?.label ?? "–",
       caption: regularity?.detail,
     },
