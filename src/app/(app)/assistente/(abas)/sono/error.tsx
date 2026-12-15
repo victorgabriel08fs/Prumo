@@ -10,7 +10,7 @@ export default function SonoError(props: RouteErrorProps) {
     <RouteError
       {...props}
       title="Não deu para carregar o sono"
-      back={{ href: "/assistente/humor", label: "Voltar para o Humor" }}
+      back={{ href: "/assistente", label: "Voltar para o Assistente" }}
     />
   );
 }

@@ -22,12 +22,15 @@ export function MoodTodayCard({
   entry,
   sleep,
   sleepDefault,
+  sleepWeek,
 }: {
   day: string;
   entry: MoodEntry | null;
   sleep: SleepEntry | null;
   /** Where the sleep sheet's hours start without an entry. */
   sleepDefault: number;
+  /** The last 7 days: the mean of the nights, and how many were recorded. */
+  sleepWeek: { averageMinutes: number | null; recorded: number };
 }) {
   const draft = useMoodDraft(entry);
   const save = useAction(saveMoodAction, {
@@ -59,7 +62,12 @@ export function MoodTodayCard({
           <SaveLabel saved={draft.unchanged} />
         </Button>
       </form>
-      <SleepTodayRow day={day} entry={sleep} defaultMinutes={sleepDefault} />
+      <SleepTodayRow
+        day={day}
+        entry={sleep}
+        defaultMinutes={sleepDefault}
+        weekAverage={sleepWeek.recorded > 0 ? sleepWeek.averageMinutes : null}
+      />
     </Card>
   );
 }

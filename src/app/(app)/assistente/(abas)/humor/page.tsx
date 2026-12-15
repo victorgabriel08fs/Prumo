@@ -7,23 +7,20 @@ import { ImpulseSummaryCard } from "@/components/assistant/impulse-summary-card"
 import { MoodHistory } from "@/components/assistant/mood-history";
 import { MoodSpendingCard } from "@/components/assistant/mood-spending-card";
 import { PatternsCard } from "@/components/assistant/patterns-card";
-import { SleepSummaryCard } from "@/components/assistant/sleep-summary-card";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { impulsePatternsOf } from "@/server/domain/impulse";
 import { moodHistory, moodSpendingInsight } from "@/server/domain/mood";
 import { moodPatternsOf } from "@/server/domain/mood-patterns";
-import { sleepGlance } from "@/server/domain/sleep";
 
 export const metadata: Metadata = { title: "Humor" };
 
 /**
  * Humor (doc 02 §6.21): spending per mood over 90 days, the patterns of the
- * mood with money, the last 7 days of sleep and energy (their own screen at
- * /assistente/sono), when the small expenses show up (/assistente/gatilhos)
- * and the last 30 days, each one editable. Behind
- * assistente_pessoal.
+ * mood with money, when the small expenses show up (/assistente/gatilhos)
+ * and the last 30 days, each one editable. Sleep has its own tab
+ * (/assistente/sono). Behind assistente_pessoal.
  */
 export default function HumorPage() {
   return (
@@ -38,11 +35,10 @@ export default function HumorPage() {
 async function Humor() {
   const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
-  const [days, insight, patterns, sleep, impulse] = await Promise.all([
+  const [days, insight, patterns, impulse] = await Promise.all([
     moodHistory(ctx),
     moodSpendingInsight(ctx),
     moodPatternsOf(ctx),
-    sleepGlance(ctx),
     impulsePatternsOf(ctx),
   ]);
   const recorded = insight.levels.some((row) => row.days > 0);
@@ -64,7 +60,6 @@ async function Humor() {
           <PatternsCard patterns={patterns.patterns} full />
         </section>
       ) : null}
-      <SleepSummaryCard glance={sleep} />
       <ImpulseSummaryCard patterns={impulse.patterns} />
       <section aria-labelledby="humor-dias">
         <SectionHeader id="humor-dias" title="Últimos 30 dias" />

@@ -24,7 +24,11 @@ import { journalHub } from "@/server/domain/journal";
 import { getMoodEntry, moodSpendingInsight } from "@/server/domain/mood";
 import { moodPatternsOf } from "@/server/domain/mood-patterns";
 import { personalGoalsHub } from "@/server/domain/personal-goals";
-import { getSleepEntry, lastSleepMinutes } from "@/server/domain/sleep";
+import {
+  getSleepEntry,
+  lastSleepMinutes,
+  sleepGlance,
+} from "@/server/domain/sleep";
 import { weeklyFocusHub } from "@/server/domain/weekly-review";
 import { habitReminderAccess } from "@/server/habit-reminders";
 
@@ -63,6 +67,7 @@ async function Assistant() {
     weekFocus,
     sleep,
     sleepDefault,
+    sleepWeek,
     reminders,
   ] = await Promise.all([
     getMoodEntry(ctx, ctx.todayIso),
@@ -76,6 +81,7 @@ async function Assistant() {
     weeklyFocusHub(ctx),
     getSleepEntry(ctx, ctx.todayIso),
     lastSleepMinutes(ctx),
+    sleepGlance(ctx),
     habitReminderAccess(user.id),
   ]);
   const due = habitsDueToday(overview.active);
@@ -114,6 +120,10 @@ async function Assistant() {
           entry={today}
           sleep={sleep}
           sleepDefault={sleepDefault}
+          sleepWeek={{
+            averageMinutes: sleepWeek.averageMinutes,
+            recorded: sleepWeek.recorded,
+          }}
         />
         <HabitsTodayCard
           today={ctx.todayIso}

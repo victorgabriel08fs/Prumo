@@ -1,6 +1,7 @@
 "use client";
 
 import { type CSSProperties, type PointerEvent, useRef } from "react";
+import { dashStyle } from "@/components/charts/dash";
 import { axisMoneyLabel } from "@/components/charts/format";
 import { Masked } from "@/components/charts/masked";
 import {
@@ -18,17 +19,6 @@ import type { GoalChartModel } from "./detail-model";
 
 /** The projection is the goal's single series (doc 02 §3.3, §6.10). */
 export const PROJECTION_COLOR = "var(--primary)";
-/** Ink of the target line: dashed here means "alvo" (doc 02 §6.10, §9.2). */
-const TARGET_COLOR = "var(--text-3)";
-
-/** A dashed rule drawn with a gradient: 6px dash, 4px gap at any width. */
-export function dashStyle(dash = 6, gap = 4): CSSProperties {
-  return {
-    backgroundImage: `linear-gradient(to right, ${TARGET_COLOR} 0 ${dash}px, transparent ${dash}px ${dash + gap}px)`,
-    backgroundSize: `${dash + gap}px 100%`,
-  };
-}
-
 const ANCHOR_SHIFT = { start: "0%", middle: "-50%", end: "-100%" } as const;
 
 type GoalProjectionChartProps = {
