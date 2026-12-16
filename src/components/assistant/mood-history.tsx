@@ -2,12 +2,15 @@
 
 import { ChevronRight } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Money } from "@/components/money/money";
 import { useSheetTarget } from "@/components/planning/form/use-sheet";
 import { Sheet } from "@/components/ui/sheet";
+import { afterSheetsClose } from "@/components/ui/use-back-to-close";
 import { MOOD_LABELS } from "@/lib/mood/levels";
 import { cn } from "@/lib/utils";
-import type { MoodHistoryDay } from "@/server/domain/mood";
+import type { MoodMoneyDay } from "@/server/domain/mood-money";
 import { MoodEntrySheet } from "./mood-entry-sheet";
 import { MOOD_ICONS, moodDayLabel } from "./mood-levels-ui";
 import {
@@ -23,7 +26,9 @@ import {
 } from "./motion";
 
 /**
- * "Últimos 30 dias" (doc 02 §6.21): one row per day; a tap opens the sheet.
+ * "Últimos 30 dias" (doc 02 §6.21): one row per day, with its variable
+ * spending and income; a tap opens the sheet, which links to the day's
+ * Extrato.
  * The days come in staggered (fade + 8px); a day just saved gets the
  * --primary-soft highlight that fades in 1.2s and its face pops. Reduced
  * motion: one quick fade, no rise or pop; the highlight (opacity) stays.
@@ -32,12 +37,21 @@ export function MoodHistory({
   days,
   labelledBy,
 }: {
-  /** Today first (src/server/domain/mood.ts moodHistory). */
-  days: MoodHistoryDay[];
+  /** Today first (src/server/domain/mood-money.ts moodMoneyOf). */
+  days: MoodMoneyDay[];
   labelledBy: string;
 }) {
   const reduce = useReducedMotion();
-  const sheet = useSheetTarget<MoodHistoryDay>();
+  const router = useRouter();
+  const sheet = useSheetTarget<MoodMoneyDay>();
+  const [goTo, setGoTo] = useState<string | null>(null);
+  // The sheet gives its history entry back while it unmounts; only then can
+  // the push stick (Back in the Extrato lands here, sheet closed).
+  useEffect(() => {
+    if (!goTo || sheet.isOpen) return;
+    setGoTo(null);
+    afterSheetsClose(() => router.push(goTo));
+  }, [goTo, sheet.isOpen, router]);
   const [flash, setFlash] = useState<{ day: string; n: number } | null>(null);
   // Faces pop only on a change after the first paint.
   const [settled, setSettled] = useState(false);
@@ -129,6 +143,7 @@ export function MoodHistory({
                   ) : (
                     <span className="text-body text-fg-3">Sem registro</span>
                   )}
+                  <DayMoneyLine money={item.money} />
                 </span>
                 <ChevronRight
                   aria-hidden="true"
@@ -146,6 +161,12 @@ export function MoodHistory({
             day={sheet.target.day}
             dayLabel={label(sheet.target.day)}
             entry={sheet.target.entry}
+            money={sheet.target.money}
+            statementHref={sheet.target.statementHref}
+            onOpenStatement={(href) => {
+              setGoTo(href);
+              sheet.close();
+            }}
             onDone={sheet.close}
             onSaved={(day) =>
               setFlash((current) => ({ day, n: (current?.n ?? 0) + 1 }))
@@ -154,5 +175,36 @@ export function MoodHistory({
         ) : null}
       </Sheet>
     </>
+  );
+}
+
+/** "Gasto variável R$ 52 · Receita R$ 3.000": only the parts above 0. */
+function DayMoneyLine({ money }: { money: MoodMoneyDay["money"] }) {
+  if (money.variableCents <= 0 && money.incomeCents <= 0) return null;
+  return (
+    <span className="flex flex-wrap gap-x-2 text-caption text-fg-2">
+      {money.variableCents > 0 ? (
+        <span>
+          Gasto variável{" "}
+          <Money
+            cents={money.variableCents}
+            variant="caption"
+            tone="neutral"
+            sign="never"
+          />
+        </span>
+      ) : null}
+      {money.incomeCents > 0 ? (
+        <span>
+          Receita{" "}
+          <Money
+            cents={money.incomeCents}
+            variant="caption"
+            tone="neutral"
+            sign="never"
+          />
+        </span>
+      ) : null}
+    </span>
   );
 }

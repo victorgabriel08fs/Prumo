@@ -1,6 +1,7 @@
 import { ChevronRight, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import type { MoodPatternKind } from "@/lib/finance/mood-patterns";
 import {
   PATTERNS_EMPTY_TEXT,
   PATTERNS_EMPTY_TITLE,
@@ -12,17 +13,25 @@ import { PatternItem } from "./pattern-item";
 /**
  * "Padrões": what tends to go together in the mood, spending and income of
  * the last 90 days, strongest first. The hub shows the top 3 with "Ver
- * todos"; the Humor page all of them, or the empty state.
+ * todos"; the Humor page all of them, or the empty state. `hideKinds` leaves
+ * out what another card on the page already says ("Dinheiro e humor"); when
+ * that leaves nothing of what was found, the card is not shown at all.
  */
 export function PatternsCard({
-  patterns,
+  patterns: found,
   limit,
   full = false,
+  hideKinds,
 }: {
   patterns: MoodPatternItem[];
   limit?: number;
   full?: boolean;
+  hideKinds?: readonly MoodPatternKind[];
 }) {
+  const patterns = hideKinds
+    ? found.filter((pattern) => !hideKinds.includes(pattern.kind))
+    : found;
+  if (full && patterns.length === 0 && found.length > 0) return null;
   const titleId = full ? "humor-padroes" : "assistente-padroes";
   const shown = limit === undefined ? patterns : patterns.slice(0, limit);
   return (

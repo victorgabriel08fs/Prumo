@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { HabitsTodayCard } from "@/components/assistant/habits-today-card";
 import { JournalHubCard } from "@/components/assistant/journal-hub-card";
-import { MoodSpendingCard } from "@/components/assistant/mood-spending-card";
+import { MoodMoneyCard } from "@/components/assistant/mood-money-card";
 import { MoodTodayCard } from "@/components/assistant/mood-today-card";
 import { NextStepsCard } from "@/components/assistant/next-steps-card";
 import { PatternsCard } from "@/components/assistant/patterns-card";
@@ -38,7 +38,7 @@ export const metadata: Metadata = { title: "Assistente" };
  * Assistente (doc 02 §6.21), early access behind assistente_pessoal: the
  * week's focus and the way into its review, today's mood (and night) and habits, the next steps of the personal goals, the way into today's page of the
  * Diário (never its text), the patterns of the mood with money (or, while there is
- * none, how it moves spending) and the way to the habits, the goals and
+ * none, "Dinheiro e humor") and the way to the habits, the goals and
  * the history (the tabs above).
  * With the flag off the page does not exist.
  */
@@ -152,7 +152,7 @@ async function Assistant() {
         {patterns.patterns.length > 0 ? (
           <PatternsCard patterns={patterns.patterns} limit={3} />
         ) : (
-          <MoodSpendingCard insight={insight} />
+          <MoodMoneyCard insight={insight} />
         )}
       </div>
     </>

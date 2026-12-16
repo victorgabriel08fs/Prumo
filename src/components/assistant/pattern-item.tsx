@@ -42,26 +42,12 @@ function Glyph({ pattern }: { pattern: MoodPatternItem }) {
 }
 
 /**
- * One pattern row: an icon and the sentence, its values in semibold; amounts
- * go through <Money>, so the discreet mode hides them. Comes in once as it
- * scrolls into view: fade with a 12px rise, staggered, the icon pops.
- * Reduced motion: a quick fade only. Rendered from the server already in
- * place, so nothing pushes anything when it appears. Shared by the mood and
- * the sleep patterns.
+ * The parts of a sentence: values in semibold, amounts through <Money> (the
+ * discreet mode hides them), mood averages with one decimal. Shared by the
+ * patterns and "Dinheiro e humor".
  */
-export function PatternRow({
-  id,
-  parts,
-  glyph,
-  index,
-}: {
-  id: string;
-  parts: PatternPart[];
-  glyph: ReactNode;
-  index: number;
-}) {
-  const reduce = useReducedMotion() === true;
-  const sentence: ReactNode[] = parts.map((part, at) => {
+export function PartsText({ id, parts }: { id: string; parts: PatternPart[] }) {
+  return parts.map((part, at) => {
     const key = `${id}-${at}`;
     if (typeof part === "string") return part;
     if ("money" in part) {
@@ -91,6 +77,28 @@ export function PatternRow({
       </strong>
     );
   });
+}
+
+/**
+ * One pattern row: an icon and the sentence, its values in semibold; amounts
+ * go through <Money>, so the discreet mode hides them. Comes in once as it
+ * scrolls into view: fade with a 12px rise, staggered, the icon pops.
+ * Reduced motion: a quick fade only. Rendered from the server already in
+ * place, so nothing pushes anything when it appears. Shared by the mood and
+ * the sleep patterns.
+ */
+export function PatternRow({
+  id,
+  parts,
+  glyph,
+  index,
+}: {
+  id: string;
+  parts: PatternPart[];
+  glyph: ReactNode;
+  index: number;
+}) {
+  const reduce = useReducedMotion() === true;
   const delay = staggerDelay(index, INSIGHT_STAGGER_MS, INSIGHT_STAGGER_MAX);
   return (
     <m.li
@@ -116,7 +124,7 @@ export function PatternRow({
         {glyph}
       </m.span>
       <p className="min-w-0 flex-1 text-body text-pretty text-fg-2">
-        {sentence}
+        <PartsText id={id} parts={parts} />
       </p>
     </m.li>
   );
