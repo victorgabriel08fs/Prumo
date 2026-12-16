@@ -135,6 +135,7 @@ async function Recap({
                 href={statementHref(
                   {
                     month: closing.month,
+                    day: null,
                     accountId: null,
                     categoryId: null,
                     tagId: null,

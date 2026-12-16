@@ -563,6 +563,7 @@ async function TopExpensesBlockLoader({ ctx }: HomeBlockProps) {
         statementHref(
           {
             month: periodMonthOf(ctx, item.occurredOn),
+            day: null,
             accountId: item.accountId,
             categoryId: null,
             tagId: null,
@@ -593,6 +594,7 @@ async function InstallmentsEndingBlockLoader({ ctx }: HomeBlockProps) {
         statementHref(
           {
             month: periodMonthOf(ctx, item.nextOn),
+            day: null,
             accountId: item.accountId,
             categoryId: null,
             tagId: null,
@@ -624,6 +626,7 @@ async function SubscriptionsBlockLoader({ ctx }: HomeBlockProps) {
         statementHref(
           {
             month: periodMonthOf(ctx, item.nextOn),
+            day: null,
             accountId: item.accountId,
             categoryId: null,
             tagId: null,

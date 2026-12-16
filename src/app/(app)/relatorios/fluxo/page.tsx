@@ -147,6 +147,7 @@ async function CashFlow({
             statementHref={statementHref(
               {
                 month: range.month,
+                day: null,
                 accountId: null,
                 categoryId: null,
                 tagId: null,
