@@ -9,6 +9,8 @@ import {
   RANGE_COMPARE_NONE,
   RANGE_COMPARE_PROMPT,
   RANGE_COMPARE_REFILLED,
+  RANGE_NEEDS_AVERAGE,
+  RANGE_NEEDS_TANK,
   rangeCompareView,
   rangeSentence,
   readingLine,
@@ -139,7 +141,9 @@ describe("buildVehicleView", () => {
     expect(view.range.kind).toBe("readings");
     if (view.range.kind === "readings") {
       expect(view.range.sentence).toContain("6,1% a mais");
-      expect(view.range.detail).toBe("Erro médio de 6,1% em 1 abastecimento.");
+      expect(view.range.detail).toBe(
+        "Precisão média de 94% em 1 abastecimento.",
+      );
     }
     // Newest first; only the full tank that closes a stretch shows km/l.
     expect(view.items.map((item) => item.id)).toEqual(["c", "b", "a"]);
@@ -261,7 +265,7 @@ describe("rangeCompareView", () => {
     expect(view.lines).toEqual([RANGE_COMPARE_PROMPT]);
   });
 
-  it("compares with the full tank's range", () => {
+  it("measures the on-board computer's precision right now", () => {
     const view = rangeCompareView({
       ...base,
       odometerKm: 33_640,
@@ -269,29 +273,63 @@ describe("rangeCompareView", () => {
     });
     expect(view.canSave).toBe(true);
     expect(view.errors).toEqual({});
+    // 44 l − 120 km ÷ 10,5 km/l ≈ 32,6 l → 342 km; 420 is 22,8% more: 77%.
+    expect(plain(view.headline)).toBe("Precisão do computador de bordo: 77%");
     expect(lines(view)).toEqual([
-      "Desde 33.520 km (11/dez), você rodou 120 km e o painel baixou 140 km.",
-      "O painel está descontando 16,7% a mais do que você roda.",
-      // 44 l − 120 km ÷ 10,5 km/l ≈ 32,6 l → 33 l, 342 km → 340 km.
-      "Pelo seu consumo médio (10,5 km/l), sobram cerca de 33 l para 340 km.",
+      "O painel mostra 420 km. Pelo seu consumo médio (10,5 km/l), sobram cerca de 33 l, que rendem 340 km.",
+      "O painel promete 22,8% a mais do que o tanque rende.",
+      "Desde 33.520 km (11/dez), você rodou 120 km e o painel baixou 140 km. Nesse trecho, a precisão foi de 83%.",
     ]);
   });
 
-  it("says less, accurate or that the dashboard went up", () => {
+  it("says less or accurate against the fuel left", () => {
+    // 100 km: 44 l − 9,52 l = 34,48 l → 362 km.
     const at = (rangeKm: number) =>
-      lines(rangeCompareView({ ...base, odometerKm: 33_620, rangeKm }));
-    expect(at(480)[1]).toBe(
-      "O painel está descontando 20,0% a menos do que você roda.",
+      rangeCompareView({ ...base, odometerKm: 33_620, rangeKm });
+    expect(lines(at(300))[1]).toBe(
+      "O painel promete 17,1% a menos do que o tanque rende.",
     );
-    expect(at(460)[1]).toBe("O painel está acertando.");
-    expect(at(570)[0]).toContain("o painel subiu 10 km.");
+    expect(plain(at(300).headline)).toBe(
+      "Precisão do computador de bordo: 83%",
+    );
+    expect(lines(at(362))[1]).toBe("O painel está acertando.");
+    expect(plain(at(362).headline)).toBe(
+      "Precisão do computador de bordo: 100%",
+    );
+    expect(lines(at(570))[2]).toContain("o painel subiu 10 km.");
   });
 
-  it("leaves the estimate out without the tank, the average or a full tank last", () => {
+  it("adds partial fill-ups since the full tank to the fuel left", () => {
+    const view = rangeCompareView({
+      ...base,
+      fillUps: [
+        full,
+        row("p", {
+          odometerKm: 33_700,
+          fullTank: false,
+          litersMl: 10_000,
+          occurredOn: "2026-12-13",
+        }),
+      ],
+      odometerKm: 33_730,
+      rangeKm: 330,
+    });
+    // 44 l − 210 km ÷ 10,5 km/l + 10 l = 34 l → 357 km.
+    expect(lines(view)[0]).toBe(
+      "O painel mostra 330 km. Pelo seu consumo médio (10,5 km/l), sobram cerca de 34 l, que rendem 360 km.",
+    );
+    expect(plain(view.headline)).toBe("Precisão do computador de bordo: 92%");
+    expect(view.lines).toHaveLength(2);
+  });
+
+  it("falls back to the stretch since the reference without the tank or the average", () => {
     const now = { odometerKm: 33_640, rangeKm: 420 };
-    expect(
-      rangeCompareView({ ...base, ...now, tankMl: null }).lines,
-    ).toHaveLength(2);
+    const noTank = rangeCompareView({ ...base, ...now, tankMl: null });
+    expect(plain(noTank.headline)).toBe("Precisão do computador de bordo: 83%");
+    expect(lines(noTank)).toEqual([
+      "Desde 33.520 km (11/dez), você rodou 120 km e o painel baixou 140 km.",
+      "O painel está descontando 16,7% a mais do que você roda.",
+    ]);
     expect(
       rangeCompareView({ ...base, ...now, kmPerLiter: null }).lines,
     ).toHaveLength(2);
@@ -305,13 +343,12 @@ describe("rangeCompareView", () => {
       rangeKm: 410,
     });
     expect(plain(view.hint)).toBe("Último: 33.580 km");
-    expect(lines(view)[0]).toBe(
-      "Desde 33.580 km (14/dez), você rodou 60 km e o painel baixou 60 km.",
+    expect(lines(view)[2]).toBe(
+      "Desde 33.580 km (14/dez), você rodou 60 km e o painel baixou 60 km. Nesse trecho, a precisão foi de 100%.",
     );
-    expect(lines(view)[1]).toBe("O painel está acertando.");
   });
 
-  it("has no reference without readings or ranges", () => {
+  it("still measures without a previous reading", () => {
     const view = rangeCompareView({
       ...base,
       fillUps: [row("f", { odometerKm: 33_520 })],
@@ -319,7 +356,29 @@ describe("rangeCompareView", () => {
       rangeKm: 420,
     });
     expect(view.canSave).toBe(true);
-    expect(view.lines).toEqual([RANGE_COMPARE_NONE]);
+    expect(plain(view.headline)).toBe("Precisão do computador de bordo: 77%");
+    expect(view.lines).toHaveLength(2);
+  });
+
+  it("says what is missing when nothing can be measured", () => {
+    const view = rangeCompareView({
+      ...base,
+      fillUps: [row("f", { odometerKm: 33_520 })],
+      tankMl: null,
+      odometerKm: 33_640,
+      rangeKm: 420,
+    });
+    expect(view.headline).toBeNull();
+    expect(view.lines).toEqual([RANGE_COMPARE_NONE, RANGE_NEEDS_TANK]);
+    expect(
+      rangeCompareView({
+        ...base,
+        fillUps: [row("f", { odometerKm: 33_520 })],
+        kmPerLiter: null,
+        odometerKm: 33_640,
+        rangeKm: 420,
+      }).lines,
+    ).toEqual([RANGE_COMPARE_NONE, RANGE_NEEDS_AVERAGE]);
   });
 
   it("does not compare across a fill-up", () => {
@@ -338,7 +397,26 @@ describe("rangeCompareView", () => {
       rangeKm: 410,
     });
     expect(plain(view.hint)).toBe("Último: 33.600 km");
-    expect(view.lines).toEqual([RANGE_COMPARE_REFILLED]);
+    // The fuel left still gives the precision; the stretch is left out.
+    expect(view.headline).not.toBeNull();
+    expect(view.lines).toHaveLength(2);
+    expect(
+      rangeCompareView({
+        ...base,
+        tankMl: null,
+        readings: [reading(33_580, 470)],
+        fillUps: [
+          full,
+          row("p", {
+            odometerKm: 33_600,
+            fullTank: false,
+            occurredOn: "2026-12-13",
+          }),
+        ],
+        odometerKm: 33_640,
+        rangeKm: 410,
+      }).lines,
+    ).toEqual([RANGE_COMPARE_REFILLED, RANGE_NEEDS_TANK]);
   });
 
   it("checks the fields", () => {

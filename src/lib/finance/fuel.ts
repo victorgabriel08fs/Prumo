@@ -520,8 +520,56 @@ export type RangeComparison = {
   dropKm: number;
   /** (drop − driven) / driven: positive when the dashboard takes off more. */
   error: number;
+  /** 1 − |error|, floored at 0 (doc 03 §15.5). */
+  precision: number;
   verdict: "over" | "under" | "accurate";
 };
+
+/**
+ * How precise the on-board computer is for a signed relative error: 1 − |error|,
+ * floored at 0 (an error of 100% or more is 0% precise).
+ */
+export function rangePrecision(error: number): number {
+  if (!Number.isFinite(error)) return 0;
+  return Math.max(0, 1 - Math.abs(error));
+}
+
+function rangeVerdict(error: number): "over" | "under" | "accurate" {
+  return Math.abs(error) < RANGE_ACCURATE_BELOW
+    ? "accurate"
+    : error > 0
+      ? "over"
+      : "under";
+}
+
+export type DashboardRangeCheck = {
+  /** (shown − estimated) / estimated: positive when the dashboard promises more. */
+  error: number;
+  precision: number;
+  verdict: "over" | "under" | "accurate";
+};
+
+/**
+ * The range on the dashboard against what the fuel left gives by the car's
+ * average consumption (doc 03 §15.5): one reading is enough.
+ */
+export function checkDashboardRange(
+  shownKm: number,
+  estimatedKm: number,
+): DashboardRangeCheck {
+  assertInteger(shownKm, "shownKm", 0);
+  if (!Number.isFinite(estimatedKm) || estimatedKm <= 0) {
+    throw new RangeError(
+      `estimatedKm must be above 0 (received ${estimatedKm})`,
+    );
+  }
+  const error = (shownKm - estimatedKm) / estimatedKm;
+  return {
+    error,
+    precision: rangePrecision(error),
+    verdict: rangeVerdict(error),
+  };
+}
 
 /**
  * The dashboard's range now against the reference: did it go down as much as
@@ -547,27 +595,26 @@ export function compareRange(
     drivenKm,
     dropKm,
     error,
-    verdict:
-      Math.abs(error) < RANGE_ACCURATE_BELOW
-        ? "accurate"
-        : error > 0
-          ? "over"
-          : "under",
+    precision: rangePrecision(error),
+    verdict: rangeVerdict(error),
   };
 }
 
 /**
  * Fuel left by the car's average consumption: the tank minus what was burned
- * since the last full tank (no fill-up after it). Null without the data or
- * when the estimate runs out.
+ * since the last full tank, plus what partial fill-ups put in since
+ * (`addedMl`), never above the tank. Null without the data or when the
+ * estimate runs out.
  */
 export function estimateFuelLeft(input: {
   tankMl: number | null;
   kmPerLiter: number | null;
   lastFullTankOdometerKm: number | null;
   nowOdometerKm: number;
+  addedMl?: number;
 }): { litersMl: number; km: number } | null {
   const { tankMl, kmPerLiter, lastFullTankOdometerKm, nowOdometerKm } = input;
+  const addedMl = input.addedMl ?? 0;
   if (
     !tankMl ||
     tankMl <= 0 ||
@@ -581,7 +628,10 @@ export function estimateFuelLeft(input: {
   }
   const burnedMl =
     ((nowOdometerKm - lastFullTankOdometerKm) * 1000) / kmPerLiter;
-  const litersMl = Math.round(tankMl - burnedMl);
+  const litersMl = Math.min(
+    tankMl,
+    Math.round(tankMl - burnedMl + Math.max(0, addedMl)),
+  );
   if (litersMl <= 0) return null;
   return { litersMl, km: (litersMl * kmPerLiter) / 1000 };
 }

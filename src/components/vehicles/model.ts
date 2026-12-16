@@ -2,6 +2,7 @@ import {
   averageKmPerLiter,
   averagePricePerLiterMillis,
   type ConsumptionSegment,
+  checkDashboardRange,
   compareRange,
   consumptionSegments,
   costPerKmCents,
@@ -11,6 +12,7 @@ import {
   monthlySpend,
   pricePerLiterMillis,
   rangeAccuracy,
+  rangePrecision,
   rangeReference,
   type SavedRangeReading,
   sortFillUps,
@@ -115,6 +117,11 @@ export function rangeSentence(meanError: number): string {
     : `O painel promete, em média, ${formatPercentDelta(meanError)} a menos do que o carro roda.`;
 }
 
+/** "92%": the on-board computer's precision, a whole percentage. */
+export function formatPrecision(precision: number): string {
+  return `${Math.round(precision * 100)}%`;
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -144,7 +151,7 @@ export function buildVehicleView(
     range = {
       kind: "readings",
       sentence: rangeSentence(accuracy.meanError),
-      detail: `Erro médio de ${formatPercentDelta(accuracy.meanAbsError)} em ${plural(accuracy.readings.length, "abastecimento", "abastecimentos")}.`,
+      detail: `Precisão média de ${formatPrecision(rangePrecision(accuracy.meanAbsError))} em ${plural(accuracy.readings.length, "abastecimento", "abastecimentos")}.`,
     };
   }
   const lastPriceMillis: Partial<Record<FuelKind, number>> = {};
@@ -245,6 +252,12 @@ export const RANGE_COMPARE_NONE =
   "Ainda não há leitura anterior. Salve esta para comparar na próxima.";
 export const RANGE_COMPARE_REFILLED =
   "Você abasteceu depois da última leitura. Salve esta para comparar na próxima.";
+export const RANGE_NEEDS_TANK =
+  "Informe a capacidade do tanque no veículo para medir a precisão na hora.";
+export const RANGE_NEEDS_AVERAGE =
+  "Com dois abastecimentos de tanque cheio, a gente mede a precisão na hora.";
+export const RANGE_NEEDS_FULL_TANK =
+  "Depois do próximo tanque cheio, a gente mede a precisão na hora.";
 
 export type RangeCompareInput = {
   fillUps: readonly FillUpPoint[];
@@ -264,6 +277,8 @@ export type RangeCompareView = {
   errors: { odometer?: string; range?: string };
   /** Both fields filled and valid: the reading can be saved. */
   canSave: boolean;
+  /** "Precisão do computador de bordo: 92%", when it can be measured. */
+  headline: string | null;
   /** The live result, one sentence per line. */
   lines: string[];
 };
@@ -315,46 +330,104 @@ export function rangeCompareView(input: RangeCompareInput): RangeCompareView {
   }
   const filled = odometer !== null && range !== null;
   const valid = filled && !errors.odometer && !errors.range;
-  const view = { hint, errors, canSave: valid };
+  const view = { hint, errors, canSave: valid, headline: null };
   if (!filled || odometer === null || range === null) {
     return { ...view, lines: [RANGE_COMPARE_PROMPT] };
   }
   // The field errors already say what is wrong; repeating the prompt would not.
   if (!valid) return { ...view, lines: [] };
 
-  const found = rangeReference(input.fillUps, input.readings, odometer);
-  if (found.kind === "none") return { ...view, lines: [RANGE_COMPARE_NONE] };
-  if (found.kind === "refilled") {
-    return { ...view, lines: [RANGE_COMPARE_REFILLED] };
+  // 1. Right now: the dashboard against the fuel left by the average
+  //    consumption since the last full tank (partial fill-ups added).
+  let lastFull: FillUpPoint | null = null;
+  for (const point of input.fillUps) {
+    if (!point.fullTank || point.odometerKm > odometer) continue;
+    if (!lastFull || point.odometerKm > lastFull.odometerKm) lastFull = point;
   }
-  const reference = found.reference;
-  const result = compareRange(reference, {
-    odometerKm: odometer,
-    rangeKm: range,
-  });
-  const drop =
-    result.dropKm >= 0
-      ? `o painel baixou ${formatKm(result.dropKm)}`
-      : `o painel subiu ${formatKm(-result.dropKm)}`;
-  const lines = [
-    `Desde ${formatKm(reference.odometerKm)} (${shortDateLabel(reference.occurredOn)}), você rodou ${formatKm(result.drivenKm)} e ${drop}.`,
-    result.verdict === "accurate"
-      ? "O painel está acertando."
-      : `O painel está descontando ${formatPercentDelta(result.error)} a ${result.verdict === "over" ? "mais" : "menos"} do que você roda.`,
-  ];
+  let addedMl = 0;
+  for (const point of input.fillUps) {
+    if (
+      lastFull &&
+      point.odometerKm > lastFull.odometerKm &&
+      point.odometerKm <= odometer
+    ) {
+      addedMl += point.litersMl;
+    }
+  }
   const left =
-    lastFillUp?.fullTank && input.kmPerLiter !== null
+    lastFull && input.kmPerLiter !== null
       ? estimateFuelLeft({
           tankMl: input.tankMl,
           kmPerLiter: input.kmPerLiter,
-          lastFullTankOdometerKm: lastFillUp.odometerKm,
+          lastFullTankOdometerKm: lastFull.odometerKm,
           nowOdometerKm: odometer,
+          addedMl,
         })
       : null;
-  if (left && input.kmPerLiter !== null) {
-    lines.push(
-      `Pelo seu consumo médio (${formatKmPerLiter(input.kmPerLiter)}), sobram cerca de ${formatLiters(left.litersMl, 0)} para ${formatKm(Math.round(left.km / 10) * 10)}.`,
-    );
+  const now = left && left.km > 0 ? checkDashboardRange(range, left.km) : null;
+
+  // 2. Since the last reading: did the dashboard go down as much as the car
+  //    was driven?
+  const found = rangeReference(input.fillUps, input.readings, odometer);
+  const trend =
+    found.kind === "ok"
+      ? {
+          reference: found.reference,
+          result: compareRange(found.reference, {
+            odometerKm: odometer,
+            rangeKm: range,
+          }),
+        }
+      : null;
+  const trendSentence = trend
+    ? `Desde ${formatKm(trend.reference.odometerKm)} (${shortDateLabel(trend.reference.occurredOn)}), você rodou ${formatKm(trend.result.drivenKm)} e ${
+        trend.result.dropKm >= 0
+          ? `o painel baixou ${formatKm(trend.result.dropKm)}`
+          : `o painel subiu ${formatKm(-trend.result.dropKm)}`
+      }.`
+    : null;
+
+  if (now && left && input.kmPerLiter !== null) {
+    const lines = [
+      `O painel mostra ${formatKm(range)}. Pelo seu consumo médio (${formatKmPerLiter(input.kmPerLiter)}), sobram cerca de ${formatLiters(left.litersMl, 0)}, que rendem ${formatKm(Math.round(left.km / 10) * 10)}.`,
+      now.verdict === "accurate"
+        ? "O painel está acertando."
+        : `O painel promete ${formatPercentDelta(now.error)} a ${now.verdict === "over" ? "mais" : "menos"} do que o tanque rende.`,
+    ];
+    if (trend && trendSentence) {
+      lines.push(
+        `${trendSentence} Nesse trecho, a precisão foi de ${formatPrecision(trend.result.precision)}.`,
+      );
+    }
+    return {
+      ...view,
+      headline: `Precisão do computador de bordo: ${formatPrecision(now.precision)}`,
+      lines,
+    };
   }
-  return { ...view, lines };
+
+  const missing = !input.tankMl
+    ? RANGE_NEEDS_TANK
+    : input.kmPerLiter === null
+      ? RANGE_NEEDS_AVERAGE
+      : RANGE_NEEDS_FULL_TANK;
+  if (trend && trendSentence) {
+    return {
+      ...view,
+      headline: `Precisão do computador de bordo: ${formatPrecision(trend.result.precision)}`,
+      lines: [
+        trendSentence,
+        trend.result.verdict === "accurate"
+          ? "O painel está acertando."
+          : `O painel está descontando ${formatPercentDelta(trend.result.error)} a ${trend.result.verdict === "over" ? "mais" : "menos"} do que você roda.`,
+      ],
+    };
+  }
+  return {
+    ...view,
+    lines: [
+      found.kind === "refilled" ? RANGE_COMPARE_REFILLED : RANGE_COMPARE_NONE,
+      missing,
+    ],
+  };
 }

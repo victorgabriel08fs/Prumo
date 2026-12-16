@@ -421,7 +421,7 @@ test.describe("Ana, com a flag", () => {
     await dialog.getByLabel("Odômetro agora").fill("33700");
     await dialog.getByLabel("Autonomia no painel").fill("330");
     await expect(result).toBeVisible();
-    await expect(result).not.toBeEmpty();
+    await expect(result).toContainText(/Precisão do computador de bordo: \d+%/);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: "Comparar agora" }).click();
