@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   averageKmPerLiter,
   averagePricePerLiterMillis,
+  checkDashboardRange,
   checkOdometer,
   compareRange,
   consumptionSegments,
@@ -14,6 +15,7 @@ import {
   monthlySpend,
   pricePerLiterMillis,
   rangeAccuracy,
+  rangePrecision,
   rangeReference,
   sortFillUps,
   totalFromPrice,
@@ -505,7 +507,57 @@ describe("compareRange", () => {
   });
 });
 
+describe("rangePrecision and checkDashboardRange", () => {
+  it("is 1 − |error|, floored at 0", () => {
+    expect(rangePrecision(0)).toBe(1);
+    expect(rangePrecision(0.2)).toBeCloseTo(0.8);
+    expect(rangePrecision(-0.2)).toBeCloseTo(0.8);
+    expect(rangePrecision(1.5)).toBe(0);
+    expect(rangePrecision(Number.NaN)).toBe(0);
+  });
+
+  it("compares the dashboard with the estimated range", () => {
+    expect(checkDashboardRange(440, 400)).toEqual({
+      error: 0.1,
+      precision: 0.9,
+      verdict: "over",
+    });
+    expect(checkDashboardRange(360, 400).verdict).toBe("under");
+    expect(checkDashboardRange(402, 400).verdict).toBe("accurate");
+    expect(() => checkDashboardRange(400, 0)).toThrow(RangeError);
+  });
+
+  it("keeps the precision between 0 and 1", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 3000 }),
+        fc.double({ min: 1, max: 3000, noNaN: true }),
+        (shown, estimated) => {
+          const { precision } = checkDashboardRange(shown, estimated);
+          expect(precision).toBeGreaterThanOrEqual(0);
+          expect(precision).toBeLessThanOrEqual(1);
+        },
+      ),
+    );
+  });
+});
+
 describe("estimateFuelLeft", () => {
+  it("adds partial fill-ups, never above the tank", () => {
+    const base = {
+      tankMl: 44_000,
+      kmPerLiter: 10,
+      lastFullTankOdometerKm: 1000,
+      nowOdometerKm: 1100,
+    };
+    expect(estimateFuelLeft({ ...base, addedMl: 5_000 })?.litersMl).toBe(
+      39_000,
+    );
+    expect(estimateFuelLeft({ ...base, addedMl: 20_000 })?.litersMl).toBe(
+      44_000,
+    );
+  });
+
   it("takes what was burned since the last full tank off the tank", () => {
     // 44 l tank, 10,5 km/l, 74 km since the full tank → about 37 l, 388 km.
     const left = estimateFuelLeft({

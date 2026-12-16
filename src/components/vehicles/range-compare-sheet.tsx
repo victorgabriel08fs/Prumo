@@ -203,13 +203,11 @@ export function RangeCompareSheet({
           aria-live="polite"
           className="flex flex-col gap-2 rounded-card bg-surface-2 px-4 py-4 text-body text-fg empty:hidden"
         >
-          {view.lines.map((line, index) => (
-            <span
-              key={line}
-              className={index === 1 ? "text-headline" : undefined}
-            >
-              {line}
-            </span>
+          {view.headline ? (
+            <span className="text-headline tabular-nums">{view.headline}</span>
+          ) : null}
+          {view.lines.map((line) => (
+            <span key={line}>{line}</span>
           ))}
         </output>
       </form>
