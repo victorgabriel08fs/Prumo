@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { isMoodCheckInTime } from "../src/lib/mood/levels";
+import { MOOD_MONEY_FOOTNOTE } from "../src/lib/mood/money-copy";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE } from "./demo";
 import { chooseTheme } from "./theme";
@@ -131,6 +132,50 @@ test.describe("Ana, com a flag", () => {
     await expectNoA11yViolations(page);
   });
 
+  test("a linha do histórico mostra o dinheiro e a folha leva ao Extrato do dia", async ({
+    page,
+  }) => {
+    await page.goto("/assistente/humor");
+    await settleRows(page);
+    // A day with a recorded mood and money, picked from what the demo has.
+    const row = page
+      .getByRole("button")
+      .filter({ hasText: /Muito mal|Mal|Mais ou menos|Bem|Muito bem/ })
+      .filter({ hasText: /Gasto variável|Receita/ })
+      .first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.click();
+    const sheet = page.getByRole("dialog", { name: /^Humor de / });
+    await expect(sheet).toBeVisible();
+    await expect(
+      sheet.getByRole("heading", { name: "Neste dia" }),
+    ).toBeVisible();
+    await expect(sheet.getByText("Recorrentes e parcelas")).toBeVisible();
+    const link = sheet.getByRole("link", { name: "Ver lançamentos do dia" });
+    const href = (await link.getAttribute("href")) ?? "";
+    const day = /dia=(\d{4}-\d{2}-\d{2})/.exec(href)?.[1];
+    expect(day).toBeTruthy();
+
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/extrato\\?.*dia=${day}`), {
+      timeout: 30_000,
+    });
+    const chip = page.getByRole("button", { name: /^Dia \d{1,2}\/[a-zç]{3}$/ });
+    await expect(chip).toBeVisible({ timeout: 30_000 });
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.locator('[data-slot="day-header"] h2:visible'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('[data-slot="day-header"] h2').getByText(/, humor: /),
+    ).toBeAttached();
+
+    // Back lands on Humor with the sheet closed.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/assistente\/humor$/, { timeout: 30_000 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
   for (const theme of ["Escuro", "Claro"] as const) {
     test(`o veredito aparece e a tela passa no axe (${theme})`, async ({
       page,
@@ -138,14 +183,12 @@ test.describe("Ana, com a flag", () => {
       await chooseTheme(page, theme);
       await page.goto("/assistente/humor");
       await expect(
-        page.getByRole("region", { name: "Seus gastos e o humor" }),
+        page.getByRole("region", { name: "Dinheiro e humor" }),
       ).toBeVisible({
         timeout: 30_000,
       });
       await expect(
-        page
-          .locator("#conteudo")
-          .getByText("Despesas pagas por dia, nos últimos 90 dias."),
+        page.locator("#conteudo").getByText(MOOD_MONEY_FOOTNOTE),
       ).toBeVisible();
       await settleRows(page);
       await expectNoA11yViolations(page);
