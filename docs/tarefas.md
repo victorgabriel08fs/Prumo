@@ -271,6 +271,10 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Precisão do computador de bordo (versão 0.34.0) — 16/12/2026
+
+- [x] "Comparar autonomia" passa a dar a precisão do computador de bordo em % com uma só leitura: a autonomia do painel contra o que o combustível restante rende pelo consumo médio (com os abastecimentos parciais desde o último tanque cheio). O trecho desde a leitura anterior vira detalhe, ou a medida quando faltam tanque ou consumo médio. O card mostra a precisão média em vez do erro médio (docs/02 §6.21, docs/03 §15.4.1).
+
 ### Abastecimento dentro da Nova transação (versão 0.31.2) — 14/12/2026
 
 - [x] "Abastecer" na Nova transação mostra o formulário completo do abastecimento dentro da folha (o mesmo da folha "Novo abastecimento", agora um componente reutilizável), com os dados carregados ao escolher (`fillUpFormDataAction`, flag e sessão no servidor) e **Salvar abastecimento** no rodapé; sem veículo, "Cadastre um veículo para registrar abastecimentos." com **Cadastrar veículo**. O item "Abastecer" do menu do "+" e `/veiculos?abastecer=1` continuam.

@@ -808,7 +808,17 @@ baixou  = autonomia da referência − autonomia agora         (negativo se subi
 erro    = (baixou − rodou) / rodou                           (positivo: o painel desconta mais do que o carro roda)
 ```
 
-|erro| < 1% é "acertando". Estimativa de combustível (`estimateFuelLeft`), só com tanque, km/l médio e o último abastecimento sendo tanque cheio: `litros restantes = tanque − km desde esse tanque / km/l` e `km = litros · km/l`; sem os dados, ou se der menos que zero, a linha some. O odômetro agora não pode ser menor que o maior entre as leituras e os abastecimentos.
+|erro| < 1% é "acertando".
+
+**Precisão do computador de bordo** (v0.34.0): `precisão = max(0, 1 − |erro|)` (`rangePrecision`), em % inteiro. A medida principal compara a autonomia do painel com o que sobra no tanque (`checkDashboardRange`), e vale com uma só leitura:
+
+```
+litros restantes = min(tanque, tanque − km desde o último tanque cheio / km/l médio + litros dos parciais desde então)   (estimateFuelLeft)
+km estimados     = litros restantes · km/l médio
+erro             = (autonomia do painel − km estimados) / km estimados   (positivo: o painel promete mais)
+```
+
+Sem tanque, km/l médio ou tanque cheio até o odômetro de agora, ou se a estimativa der zero ou menos, a precisão vem do trecho desde a referência (acima). No card, a precisão média é `max(0, 1 − erro médio absoluto)` (15.4). O odômetro agora não pode ser menor que o maior entre as leituras e os abastecimentos.
 
 ### 15.5 Calculadoras
 
