@@ -286,6 +286,7 @@ describe("Gasto fora do padrão", () => {
       url: statementHref(
         {
           month: "2026-11",
+          day: null,
           accountId: null,
           categoryId: mercado,
           tagId: null,

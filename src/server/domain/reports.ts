@@ -732,15 +732,100 @@ export async function paidIncomeByDay(
   );
 }
 
+/** Money of one day (magnitudes, never below 0). */
+export type DayMoney = {
+  /** Paid expenses outside recurrences and installment plans. */
+  variableCents: number;
+  /** Paid expenses of a recurrence or an installment plan. */
+  recurringCents: number;
+  /** Paid income, recurring included. */
+  incomeCents: number;
+};
+
+/**
+ * Variable spending: a paid expense that is not an occurrence of a recurrence
+ * (subscriptions included) nor an installment. Card purchases count on their
+ * purchase date; paying an invoice is a transfer and stays out.
+ */
+const VARIABLE_EXPENSE = sql`${transactions.kind} = 'expense' and ${transactions.recurrenceId} is null and ${transactions.installmentPlanId} is null`;
+const RECURRING_EXPENSE = sql`${transactions.kind} = 'expense' and (${transactions.recurrenceId} is not null or ${transactions.installmentPlanId} is not null)`;
+
+/**
+ * Paid money per day from `start` to `end` (inclusive): variable spending,
+ * recurring spending (recurrences and installments) and income, in one read.
+ * Transfers and adjustments are other kinds and stay out. Days with all
+ * three at 0 are left out.
+ */
+export async function paidMoneyByDay(
+  ctx: UserContext,
+  start: string,
+  end: string,
+): Promise<Map<string, DayMoney>> {
+  const rows = await db
+    .select({
+      day: transactions.occurredOn,
+      variable:
+        sql<number>`coalesce(-sum(${transactions.amountCents}) filter (where ${VARIABLE_EXPENSE}), 0)`.mapWith(
+          Number,
+        ),
+      recurring:
+        sql<number>`coalesce(-sum(${transactions.amountCents}) filter (where ${RECURRING_EXPENSE}), 0)`.mapWith(
+          Number,
+        ),
+      income:
+        sql<number>`coalesce(sum(${transactions.amountCents}) filter (where ${transactions.kind} = 'income'), 0)`.mapWith(
+          Number,
+        ),
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, ctx.userId),
+        isNull(transactions.deletedAt),
+        eq(transactions.status, "paid"),
+        inArray(transactions.kind, ["expense", "income"]),
+        between(transactions.occurredOn, start, end),
+      ),
+    )
+    .groupBy(transactions.occurredOn);
+  const byDay = new Map<string, DayMoney>();
+  for (const row of rows) {
+    const money = {
+      variableCents: Math.max(0, row.variable),
+      recurringCents: Math.max(0, row.recurring),
+      incomeCents: Math.max(0, row.income),
+    };
+    if (money.variableCents + money.recurringCents + money.incomeCents > 0) {
+      byDay.set(row.day, money);
+    }
+  }
+  return byDay;
+}
+
+/** One series of `paidMoneyByDay` (days at 0 left out), for the pure engines. */
+export function dayMoneySeries(
+  byDay: ReadonlyMap<string, DayMoney>,
+  key: keyof DayMoney,
+): Map<string, number> {
+  const series = new Map<string, number>();
+  for (const [day, money] of byDay) {
+    if (money[key] > 0) series.set(day, money[key]);
+  }
+  return series;
+}
+
 /**
  * Paid expenses per main category (subcategories rolled into their parent)
  * and day, from `start` to `end` (inclusive), as `expensesByDay` counts them
  * (card purchases on their purchase date). Uncategorized expenses stay out.
+ * With `variableOnly`, only variable spending (no recurrence occurrences nor
+ * installments), as `paidMoneyByDay` counts it.
  */
 export async function paidExpensesByMainCategoryDay(
   ctx: UserContext,
   start: string,
   end: string,
+  { variableOnly = false }: { variableOnly?: boolean } = {},
 ): Promise<Map<string, Map<string, number>>> {
   const rows = await db
     .select({
@@ -767,6 +852,8 @@ export async function paidExpensesByMainCategoryDay(
         eq(transactions.status, "paid"),
         between(transactions.occurredOn, start, end),
         sql`${categories.id} is not null`,
+        variableOnly ? isNull(transactions.recurrenceId) : undefined,
+        variableOnly ? isNull(transactions.installmentPlanId) : undefined,
       ),
     )
     .groupBy(sql`1`, sql`2`);

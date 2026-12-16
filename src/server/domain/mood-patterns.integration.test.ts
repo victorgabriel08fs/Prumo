@@ -135,6 +135,48 @@ describe("moodPatternsOf", () => {
   });
 });
 
+describe("moodPatternsOf with recurring expenses", () => {
+  it("does not create spending_mood from recurring expenses on bad days", async () => {
+    const schema = await import("../db/schema");
+    const client = await import("../db/client");
+    const { ensureOwnerDefaults } = await import("../db/seed-defaults");
+    await client.db
+      .insert(schema.user)
+      .values({ id: "carla", name: "Carla", email: "carla@exemplo.com" });
+    await ensureOwnerDefaults("carla");
+    const carla = await d.context.getUserContext("carla", { now: NOW });
+    const account = await d.accounts.createAccount("carla", {
+      name: "Conta",
+      type: "checking",
+      initialBalanceCents: 0,
+    });
+    // Six bad days with a big monthly recurring expense, six good days with
+    // none: only variable spending counts, so there is nothing to find.
+    for (let n = 1; n <= 6; n++) {
+      await d.mood.saveMoodEntry(carla, { day: day(n), level: 1 });
+      await d.transactions.createTransaction(carla, {
+        kind: "expense",
+        amountCents: 8_000,
+        accountId: account,
+        categoryId: null,
+        description: "Assinatura",
+        occurredOn: day(n),
+        recurrence: { freq: "monthly" },
+      });
+    }
+    for (let n = 7; n <= 12; n++) {
+      await d.mood.saveMoodEntry(carla, { day: day(n), level: 5 });
+    }
+    const result = await d.patterns.moodPatternsOf(carla);
+    expect(result.patterns.some((p) => p.kind === "spending_mood")).toBe(
+      false,
+    );
+    expect(result.patterns.some((p) => p.kind === "category_mood")).toBe(
+      false,
+    );
+  });
+});
+
 describe("the readings of reports", () => {
   it("adds a sub-category to its main one and leaves out what does not count", async () => {
     const list = await d.categories.listCategories("ana", "expense");
