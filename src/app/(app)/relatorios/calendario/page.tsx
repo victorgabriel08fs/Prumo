@@ -91,6 +91,7 @@ async function Calendar({
   const expensesHref = statementHref(
     {
       month: range.month,
+      day: null,
       accountId: null,
       categoryId: null,
       tagId: null,

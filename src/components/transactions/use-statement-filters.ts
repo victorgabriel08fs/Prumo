@@ -14,6 +14,7 @@ export function useStatementFilters() {
   const [isPending, startTransition] = useTransition();
   const [filters, setFilters] = useQueryStates(
     {
+      dia: parseAsString,
       conta: parseAsString,
       categoria: parseAsString,
       etiqueta: parseAsString,
@@ -26,6 +27,7 @@ export function useStatementFilters() {
 
   function clearAll() {
     void setFilters({
+      dia: null,
       conta: null,
       categoria: null,
       etiqueta: null,

@@ -648,3 +648,99 @@ test("tocar em outra linha enquanto o detalhe anterior fecha abre o novo, e Volt
   await expect(detail).toBeHidden({ timeout: 10_000 });
   await expect(page).toHaveURL(UNFILTERED);
 });
+
+/** The first day of the month on screen with rows, as "AAAA-MM-DD". */
+async function firstDayWithRows(page: Page): Promise<string> {
+  const header = page.locator('[data-slot="day-header"] h2:visible').first();
+  await expect(header).toBeVisible({ timeout: 30_000 });
+  const text = (await header.textContent()) ?? "";
+  const day = /, (\d{1,2}) [a-zç]{3}/.exec(text)?.[1];
+  if (!day) throw new Error(`cabeçalho sem dia: ${text}`);
+  return `${MONTH}-${day.padStart(2, "0")}`;
+}
+
+const dayChip = (page: Page) =>
+  page
+    .getByRole("button", { name: /^Dia \d{1,2}\/[a-zç]{3}$/ })
+    .and(page.locator(":visible"));
+
+const clearAll = (page: Page) =>
+  page
+    .getByRole("button", { name: "Limpar", exact: true })
+    .and(page.locator(":visible"));
+
+test("?dia= filtra, o chip vem primeiro e o × tira o dia mantendo o mês", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openStatement(page);
+  const day = await firstDayWithRows(page);
+
+  await openStatement(page, `&dia=${day}`);
+  await expect(dayChip(page)).toBeVisible();
+  await expect(dayChip(page)).toHaveAttribute("aria-pressed", "true");
+  // First in the row: left of the Conta chip.
+  const chip = await dayChip(page).boundingBox();
+  const conta = await filterChip(page, "Conta").boundingBox();
+  expect(chip && conta && chip.x < conta.x).toBe(true);
+  // One day only: a single header, and Entradas/Saídas are the sums of the rows.
+  await expect(page.locator('[data-slot="day-header"] h2:visible')).toHaveCount(
+    1,
+  );
+  await expectRows(page, () => true);
+  await expectTotalsOfRows(page);
+
+  await dayChip(page).click();
+  await expect(page).toHaveURL(UNFILTERED);
+  await expect(dayChip(page)).toHaveCount(0);
+  await expect(clearAll(page)).toHaveCount(0);
+  await expect
+    .poll(() => page.locator('[data-slot="day-header"] h2:visible').count(), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(1);
+});
+
+test("Limpar tira o dia e trocar o mês também", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openStatement(page);
+  const day = await firstDayWithRows(page);
+
+  await openStatement(page, `&dia=${day}`);
+  await expect(dayChip(page)).toBeVisible();
+  await clearAll(page).click();
+  await expect(page).toHaveURL(UNFILTERED);
+  await expect(dayChip(page)).toHaveCount(0);
+
+  await openStatement(page, `&dia=${day}`);
+  await expect(dayChip(page)).toBeVisible();
+  await page.getByRole("link", { name: /^Ver .* inteiro$/ }).click();
+  await expect(page).not.toHaveURL(/dia=/);
+  await expect(dayChip(page)).toHaveCount(0);
+});
+
+test("dia que não vale não acende chip nem Limpar", async ({ page }) => {
+  await openStatement(page, "&dia=2026-02-30");
+  await expect(dayChip(page)).toHaveCount(0);
+  await expect(clearAll(page)).toHaveCount(0);
+  await expectSomeRow(page, (label) => amountOf(label).kind === "despesa");
+});
+
+for (const viewport of [
+  { width: 360, height: 740 },
+  { width: 430, height: 900 },
+]) {
+  test(`o chip do dia e o Limpar ficam visíveis a ${viewport.width} px`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await openStatement(page);
+    const day = await firstDayWithRows(page);
+    await openStatement(page, `&dia=${day}&tipo=despesa&status=pago`);
+    await expect(dayChip(page)).toBeVisible();
+    await expect(clearAll(page)).toBeVisible();
+    const box = await clearAll(page).boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= viewport.width).toBe(true);
+  });
+}

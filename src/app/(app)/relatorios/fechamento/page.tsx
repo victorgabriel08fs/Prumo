@@ -130,6 +130,7 @@ async function Closing({
     statementHref(
       {
         month: closing.month,
+        day: null,
         accountId: null,
         categoryId: null,
         tagId: null,
@@ -171,6 +172,7 @@ async function Closing({
     statementHref(
       {
         month: periodMonthOf(ctx, item.nextOn),
+        day: null,
         accountId: item.accountId,
         categoryId: null,
         tagId: null,

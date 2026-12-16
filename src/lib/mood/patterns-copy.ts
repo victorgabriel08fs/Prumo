@@ -119,8 +119,8 @@ export function patternParts(
       const other = onLow ? "nos dias bons" : "nos dias ruins";
       const how =
         pattern.ratio === null || pattern.ratio > PATTERN_PERCENT_MAX
-          ? `${window.lead}, você parece gastar mais ${where}: `
-          : `${window.lead}, você parece gastar ${wholePercent(pattern.ratio)} mais ${where}: `;
+          ? `${window.lead}, seu gasto variável parece maior ${where}: `
+          : `${window.lead}, seu gasto variável parece ${wholePercent(pattern.ratio)} maior ${where}: `;
       return [how, ...comparison(more, less, other)];
     }
     case "category_mood": {

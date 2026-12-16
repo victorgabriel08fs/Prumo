@@ -13,6 +13,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/app/empty-state";
+import { DayMood } from "@/components/assistant/day-mood";
 import { DayHeader } from "@/components/finance/day-header";
 import { TransactionRow } from "@/components/finance/transaction-row";
 import { QuickAddButton } from "@/components/quick-add/quick-add-trigger";
@@ -21,6 +22,7 @@ import { toastWithUndo } from "@/components/ui/toast";
 import { dayHeaderLabel, relativeDayLabel } from "@/lib/format/date";
 import { nonBusinessSpoken } from "@/lib/format/due-day";
 import { formatBRL } from "@/lib/format/money";
+import type { MoodLevel } from "@/lib/mood/levels";
 import { adjustmentLabel } from "@/lib/transactions/kind-label";
 import {
   deleteTransactionAction,
@@ -64,6 +66,11 @@ type StatementListProps = {
   tags?: TagItem[];
   /** The groups to divide an expense in; null with financas_compartilhadas off. */
   sharing?: ShareTarget[] | null;
+  /**
+   * The mood of each recorded day (Assistente open: flag and consent, checked
+   * on the server); null or absent otherwise.
+   */
+  moods?: Record<string, MoodLevel> | null;
 };
 
 type OptimisticChange =
@@ -99,6 +106,7 @@ export function StatementList({
   categories,
   tags = [],
   sharing = null,
+  moods = null,
 }: StatementListProps) {
   const [shown, applyOptimistic] = useOptimistic(items, applyChange);
   const [, startTransition] = useTransition();
@@ -261,15 +269,19 @@ export function StatementList({
         </section>
       ) : null}
 
-      {days.map((day) => (
-        <section key={day.date} className="flex flex-col">
-          <DayHeader
-            label={dayHeaderLabel(day.date, today)}
-            totalCents={day.totalCents}
-          />
-          <RowList items={day.items} today={today} onOpen={openDetail} />
-        </section>
-      ))}
+      {days.map((day) => {
+        const mood = moods?.[day.date];
+        return (
+          <section key={day.date} className="flex flex-col">
+            <DayHeader
+              label={dayHeaderLabel(day.date, today)}
+              totalCents={day.totalCents}
+              extra={mood ? <DayMood level={mood} /> : undefined}
+            />
+            <RowList items={day.items} today={today} onOpen={openDetail} />
+          </section>
+        );
+      })}
 
       <div className="flex flex-col items-center gap-1 px-4 pt-6 pb-2 text-center">
         {hasMore ? (

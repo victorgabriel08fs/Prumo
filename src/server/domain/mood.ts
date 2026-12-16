@@ -2,7 +2,14 @@
 // per person and local day, keyed by (ctx.userId, day), so no id from the
 // client reaches a query. Sensitive data: never logged.
 import { and, between, desc, eq } from "drizzle-orm";
-import { addDays, iso, type MoodSpending, spendingByMood } from "@/lib/finance";
+import {
+  addDays,
+  iso,
+  type MoodMoneyStrength,
+  type MoodSpending,
+  moodMoneyStrength,
+  spendingByMood,
+} from "@/lib/finance";
 import {
   isMoodLevel,
   MOOD_HISTORY_DAYS,
@@ -15,7 +22,7 @@ import { db, type Executor } from "@/server/db/client";
 import { moodEntries } from "@/server/db/schema";
 import type { UserContext } from "./context";
 import { DomainError } from "./errors";
-import { paidExpensesByDay } from "./reports";
+import { dayMoneySeries, paidMoneyByDay } from "./reports";
 
 export type MoodEntry = { day: string; level: MoodLevel; note: string | null };
 
@@ -113,10 +120,14 @@ export async function deleteMoodEntry(
 
 export type MoodHistoryDay = { day: string; entry: MoodEntry | null };
 
-/** The last MOOD_HISTORY_DAYS days, today first, with or without an entry. */
-export async function moodHistory(ctx: UserContext): Promise<MoodHistoryDay[]> {
-  const from = daysAgo(ctx, MOOD_HISTORY_DAYS - 1);
-  const entries = await listMoodEntries(ctx, { from, to: ctx.todayIso });
+/**
+ * The last MOOD_HISTORY_DAYS days, today first, with or without an entry,
+ * from `entries` (any window that covers them).
+ */
+export function historyFrom(
+  ctx: UserContext,
+  entries: readonly MoodEntry[],
+): MoodHistoryDay[] {
   const byDay = new Map(entries.map((entry) => [entry.day, entry]));
   return Array.from({ length: MOOD_HISTORY_DAYS }, (_, offset) => {
     const day = daysAgo(ctx, offset);
@@ -124,23 +135,63 @@ export async function moodHistory(ctx: UserContext): Promise<MoodHistoryDay[]> {
   });
 }
 
-export type MoodSpendingInsight = MoodSpending & { from: string; to: string };
+/** The last MOOD_HISTORY_DAYS days, today first, with or without an entry. */
+export async function moodHistory(ctx: UserContext): Promise<MoodHistoryDay[]> {
+  const from = daysAgo(ctx, MOOD_HISTORY_DAYS - 1);
+  const entries = await listMoodEntries(ctx, { from, to: ctx.todayIso });
+  return historyFrom(ctx, entries);
+}
 
-/** "Você gasta mais em dias ruins?" over the last MOOD_INSIGHT_DAYS days. */
+/**
+ * The level of each recorded day from `from` to `to` (inclusive), never the
+ * note: the mood icon of the Extrato's day headers.
+ */
+export async function moodLevelsBetween(
+  ctx: UserContext,
+  from: string,
+  to: string,
+): Promise<Map<string, MoodLevel>> {
+  const rows = await db
+    .select({ day: moodEntries.day, level: moodEntries.level })
+    .from(moodEntries)
+    .where(
+      and(
+        eq(moodEntries.userId, ctx.userId),
+        between(moodEntries.day, from, to),
+      ),
+    );
+  return new Map(rows.map((row) => [row.day, row.level as MoodLevel]));
+}
+
+export type MoodSpendingInsight = MoodSpending & {
+  strength: MoodMoneyStrength | null;
+  from: string;
+  to: string;
+};
+
+/**
+ * "Você gasta mais em dias ruins?" over the last MOOD_INSIGHT_DAYS days, with
+ * variable spending (no recurrences nor installments).
+ */
 export async function moodSpendingInsight(
   ctx: UserContext,
 ): Promise<MoodSpendingInsight> {
   const from = daysAgo(ctx, MOOD_INSIGHT_DAYS - 1);
   const to = ctx.todayIso;
-  const [entries, spent] = await Promise.all([
+  const [entries, money] = await Promise.all([
     listMoodEntries(ctx, { from, to }),
-    paidExpensesByDay(ctx, from, to),
+    paidMoneyByDay(ctx, from, to),
   ]);
+  const spending = spendingByMood(
+    entries.map((entry) => ({ date: entry.day, level: entry.level })),
+    dayMoneySeries(money, "variableCents"),
+  );
   return {
-    ...spendingByMood(
-      entries.map((entry) => ({ date: entry.day, level: entry.level })),
-      spent,
-    ),
+    ...spending,
+    strength:
+      spending.verdict === "insufficient"
+        ? null
+        : moodMoneyStrength(spending.low.days, spending.high.days),
     from,
     to,
   };

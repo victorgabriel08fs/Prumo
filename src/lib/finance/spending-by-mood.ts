@@ -55,6 +55,22 @@ function average(total: number, days: number): number | null {
 }
 
 /**
+ * Bad days against good days by their average cents: "similar" when both are
+ * 0 or the difference is under MOOD_SIMILAR_RATIO of the good days' average;
+ * "more_on_low" when the good days' average is 0.
+ */
+export function moneyVerdict(
+  lowAverageCents: number,
+  highAverageCents: number,
+): Exclude<MoodSpendingVerdict, "insufficient"> {
+  if (lowAverageCents === 0 && highAverageCents === 0) return "similar";
+  if (highAverageCents === 0) return "more_on_low";
+  const ratio = (lowAverageCents - highAverageCents) / highAverageCents;
+  if (Math.abs(ratio) < MOOD_SIMILAR_RATIO) return "similar";
+  return ratio > 0 ? "more_on_low" : "more_on_high";
+}
+
+/**
  * "Você gasta mais em dias ruins?" (doc 03 §15): average spending per day for
  * each mood level, and bad days (1–2) against good days (4–5). A recorded day
  * with nothing in `spentByDay` counts as 0; level 3 is listed but stays out of
@@ -125,11 +141,7 @@ export function spendingByMood(
   const differenceCents = low.averageCents - high.averageCents;
   const ratio =
     high.averageCents === 0 ? null : differenceCents / high.averageCents;
-  let verdict: MoodSpendingVerdict;
-  if (low.averageCents === 0 && high.averageCents === 0) verdict = "similar";
-  else if (ratio === null) verdict = "more_on_low";
-  else if (Math.abs(ratio) < MOOD_SIMILAR_RATIO) verdict = "similar";
-  else verdict = ratio > 0 ? "more_on_low" : "more_on_high";
+  const verdict = moneyVerdict(low.averageCents, high.averageCents);
 
   return {
     levels,

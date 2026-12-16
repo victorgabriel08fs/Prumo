@@ -159,9 +159,11 @@ describe("parseStatementParams", () => {
         tipo: "despesa",
         status: "pendente",
         q: "  farmácia ",
+        dia: "2026-09-10",
       }),
     ).toEqual({
       month: "2026-09",
+      day: "2026-09-10",
       accountId: ACCOUNT.toLowerCase(),
       categoryId: "0199e3a0-0000-7000-8000-000000000002",
       tagId: null,
@@ -179,9 +181,11 @@ describe("parseStatementParams", () => {
         tipo: "outro",
         status: "PAGO",
         q: "x".repeat(80),
+        dia: "2026-02-30",
       }),
     ).toEqual({
       month: null,
+      day: null,
       accountId: null,
       categoryId: null,
       tagId: null,
@@ -198,6 +202,16 @@ describe("parseStatementParams", () => {
     expect(hasActiveFilters(parseStatementParams({ status: "pago" }))).toBe(
       true,
     );
+    expect(hasActiveFilters(parseStatementParams({ dia: "2026-09-10" }))).toBe(
+      true,
+    );
+  });
+
+  it("reads only a real calendar day as `dia`", () => {
+    for (const dia of ["2026-02-30", "2026-1-5", "ontem", "2026-13-01", ""]) {
+      expect(parseStatementParams({ dia }).day).toBeNull();
+    }
+    expect(parseStatementParams({ dia: "2028-02-29" }).day).toBe("2028-02-29");
   });
 });
 
@@ -217,6 +231,21 @@ describe("statementHref", () => {
         "2026-10",
       ),
     ).toBe("/extrato?mes=2026-09&tipo=transferencia&q=pix");
+  });
+
+  it("keeps the day with its month", () => {
+    expect(
+      statementHref(
+        { ...none, month: "2026-09", day: "2026-09-10" },
+        "2026-10",
+      ),
+    ).toBe("/extrato?mes=2026-09&dia=2026-09-10");
+    expect(
+      statementHref(
+        { ...none, month: "2026-10", day: "2026-10-02" },
+        "2026-10",
+      ),
+    ).toBe("/extrato?dia=2026-10-02");
   });
 });
 

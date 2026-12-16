@@ -36,7 +36,7 @@ export const CHECK_IN_COLLAPSE_MS = 360;
 /** The thanks' ring: one pulse. */
 export const CHECK_IN_RING_MS = 700;
 
-/** Bars of "Seus gastos e o humor". */
+/** Bars of "Dinheiro e humor". */
 export const BAR_GROW_MS = 700;
 export const BAR_STAGGER_MS = 70;
 

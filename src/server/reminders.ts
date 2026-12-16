@@ -260,6 +260,7 @@ async function unusualSpendingReminder(
         ? statementHref(
             {
               month,
+              day: null,
               accountId: null,
               categoryId: first.categoryId,
               tagId: null,

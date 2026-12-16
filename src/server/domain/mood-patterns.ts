@@ -1,16 +1,17 @@
 // Patterns of the mood with spending and income (Assistente, flag
-// `assistente_pessoal`): reads the person's own moods, paid expenses (by day
-// and main category) and paid income over MOOD_INSIGHT_DAYS, then hands them
-// to the pure engine. Read only; scoped by ctx.userId.
+// `assistente_pessoal`): reads the person's own moods, variable spending (by
+// day and main category; no recurrences nor installments, as "Dinheiro e
+// humor") and paid income over MOOD_INSIGHT_DAYS, then hands them to the pure
+// engine. Read only; scoped by ctx.userId.
 import { addDays, iso, type MoodPattern, moodPatterns } from "@/lib/finance";
 import { MOOD_INSIGHT_DAYS } from "@/lib/mood/levels";
 import { listCategories } from "./categories";
 import type { UserContext } from "./context";
 import { listMoodEntries } from "./mood";
 import {
-  paidExpensesByDay,
+  dayMoneySeries,
   paidExpensesByMainCategoryDay,
-  paidIncomeByDay,
+  paidMoneyByDay,
 } from "./reports";
 
 export type MoodPatternItem = MoodPattern & {
@@ -39,11 +40,10 @@ export async function moodPatternsBetween(
   from: string,
   to: string,
 ): Promise<MoodPatterns> {
-  const [entries, spent, byCategory, income, categories] = await Promise.all([
+  const [entries, money, byCategory, categories] = await Promise.all([
     listMoodEntries(ctx, { from, to }),
-    paidExpensesByDay(ctx, from, to),
-    paidExpensesByMainCategoryDay(ctx, from, to),
-    paidIncomeByDay(ctx, from, to),
+    paidMoneyByDay(ctx, from, to),
+    paidExpensesByMainCategoryDay(ctx, from, to, { variableOnly: true }),
     listCategories(ctx.userId, "expense"),
   ]);
   if (entries.length === 0) return { from, to, patterns: [] };
@@ -52,9 +52,9 @@ export async function moodPatternsBetween(
     from,
     to,
     moods: entries.map((entry) => ({ date: entry.day, level: entry.level })),
-    spentByDay: spent,
+    spentByDay: dayMoneySeries(money, "variableCents"),
     spentByCategoryDay: byCategory,
-    incomeByDay: income,
+    incomeByDay: dayMoneySeries(money, "incomeCents"),
   });
   return {
     from,

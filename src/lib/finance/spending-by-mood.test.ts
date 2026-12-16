@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   MOOD_MIN_DAYS_PER_GROUP,
   type MoodDay,
+  moneyVerdict,
   spendingByMood,
 } from "./spending-by-mood";
 
@@ -212,5 +213,20 @@ describe("spendingByMood", () => {
         }
       }),
     );
+  });
+});
+
+describe("moneyVerdict", () => {
+  it("is similar when both are zero or the difference is under 10%", () => {
+    expect(moneyVerdict(0, 0)).toBe("similar");
+    expect(moneyVerdict(10999, 10000)).toBe("similar");
+    expect(moneyVerdict(9001, 10000)).toBe("similar");
+  });
+
+  it("goes by the sign from 10% on, and to the bad days when good days are 0", () => {
+    expect(moneyVerdict(11000, 10000)).toBe("more_on_low");
+    expect(moneyVerdict(9000, 10000)).toBe("more_on_high");
+    expect(moneyVerdict(1, 0)).toBe("more_on_low");
+    expect(moneyVerdict(0, 1)).toBe("more_on_high");
   });
 });

@@ -354,6 +354,7 @@ export async function journalDayContext(
     statementHref: statementHref(
       {
         month: periodMonthOf(ctx, day),
+        day,
         accountId: null,
         categoryId: null,
         tagId: null,

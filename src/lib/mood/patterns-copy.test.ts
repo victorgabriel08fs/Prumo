@@ -30,19 +30,19 @@ const spending = (
 describe("pattern sentences", () => {
   it("says how much more on bad or good days", () => {
     expect(patternText(spending("more_on_low", 0.234), money)).toBe(
-      "Nos últimos 90 dias, você parece gastar 23% mais nos dias ruins: R$ 142 por dia, contra R$ 115 nos dias bons.",
+      "Nos últimos 90 dias, seu gasto variável parece 23% maior nos dias ruins: R$ 142 por dia, contra R$ 115 nos dias bons.",
     );
     expect(patternText(spending("more_on_high", null), money)).toBe(
-      "Nos últimos 90 dias, você parece gastar mais nos dias bons: R$ 115 por dia, contra R$ 142 nos dias ruins.",
+      "Nos últimos 90 dias, seu gasto variável parece maior nos dias bons: R$ 115 por dia, contra R$ 142 nos dias ruins.",
     );
   });
 
   it("leaves the percentage out above 200%", () => {
     expect(patternText(spending("more_on_low", 5.17), money)).toBe(
-      "Nos últimos 90 dias, você parece gastar mais nos dias ruins: R$ 142 por dia, contra R$ 115 nos dias bons.",
+      "Nos últimos 90 dias, seu gasto variável parece maior nos dias ruins: R$ 142 por dia, contra R$ 115 nos dias bons.",
     );
     expect(patternText(spending("more_on_low", 2), money)).toContain(
-      "gastar 200% mais",
+      "parece 200% maior",
     );
   });
 
@@ -52,7 +52,7 @@ describe("pattern sentences", () => {
       highAverageCents: 0,
     } as MoodPattern;
     expect(patternText(pattern, money)).toBe(
-      "Nos últimos 90 dias, você parece gastar mais nos dias ruins: R$ 142 por dia; nos dias bons, quase nada.",
+      "Nos últimos 90 dias, seu gasto variável parece maior nos dias ruins: R$ 142 por dia; nos dias bons, quase nada.",
     );
   });
 
@@ -173,7 +173,7 @@ describe("pattern windows", () => {
         patternWindowUntil("31 de outubro"),
       ),
     ).toBe(
-      "Nos 90 dias até 31 de outubro, você parece gastar mais nos dias bons: R$ 115 por dia, contra R$ 142 nos dias ruins.",
+      "Nos 90 dias até 31 de outubro, seu gasto variável parece maior nos dias bons: R$ 115 por dia, contra R$ 142 nos dias ruins.",
     );
   });
 });

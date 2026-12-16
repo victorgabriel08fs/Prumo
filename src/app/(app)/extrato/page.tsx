@@ -23,12 +23,18 @@ import {
 import { StatementSearch } from "@/components/transactions/statement-search";
 import { StatementSummaryCard } from "@/components/transactions/statement-summary";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { monthLabel, periodLabel } from "@/lib/format/date";
+import { fullDateLabel, monthLabel, periodLabel } from "@/lib/format/date";
+import { getAssistantAccess } from "@/server/assistant-gate";
 import { requireUser } from "@/server/dal";
 import { ACCOUNT_TYPE_LABELS, listAccounts } from "@/server/domain/accounts";
 import { listCategoriesForAdmin } from "@/server/domain/category-admin";
-import { getUserContext, resolvePeriod } from "@/server/domain/context";
+import {
+  getUserContext,
+  periodMonthOf,
+  resolvePeriod,
+} from "@/server/domain/context";
 import { pendingNonBusinessDue } from "@/server/domain/holidays";
+import { moodLevelsBetween } from "@/server/domain/mood";
 import { transactionShares } from "@/server/domain/sharing/expenses";
 import { listShareTargets } from "@/server/domain/sharing/groups";
 import { listTags } from "@/server/domain/tags";
@@ -44,7 +50,8 @@ export const metadata: Metadata = { title: "Extrato" };
 /**
  * Extrato (doc 02 §6.4). URL state: `mes` (YYYY-MM), `conta`, `categoria`
  * (its subcategories included), `etiqueta`, `tipo` (receita | despesa | transferencia),
- * `status` (pendente | pago) and `q`. The title prerenders; the search reads
+ * `status` (pendente | pago), `q` and `dia` (YYYY-MM-DD: only that day, in
+ * its financial month, whatever `mes` says). The title prerenders; the search reads
  * the URL on the client; the list streams in behind its skeleton. Filter and
  * search updates flag `data-pending`, which dims the list (the `group`
  * below) until it reloads.
@@ -74,7 +81,11 @@ async function Statement({
     searchParams,
   ]);
   const parsed = parseStatementParams(query);
-  const range = resolvePeriod(ctx, parsed.month);
+  const day = parsed.day;
+  const range = resolvePeriod(
+    ctx,
+    day ? periodMonthOf(ctx, day) : parsed.month,
+  );
   const currentMonth = resolvePeriod(ctx, null).month;
 
   const [accounts, categories, tags, flags] = await Promise.all([
@@ -104,7 +115,7 @@ async function Statement({
   };
   // periodTotals filters by account only; any other filter sums the list.
   const totalsFromList = Boolean(
-    categoryId || tagId || filters.kind || filters.status || filters.q,
+    day || categoryId || tagId || filters.kind || filters.status || filters.q,
   );
 
   // "Dividir" and "Dividida em Casa" (financas_compartilhadas): the groups
@@ -112,10 +123,19 @@ async function Statement({
   const shareTargets = flags.financas_compartilhadas
     ? listShareTargets(ctx.userId)
     : null;
-  const [list, totals] = await Promise.all([
+  // The mood of each day by its header: only with the Assistente open (flag
+  // and consent); otherwise not even read.
+  const moods = flags.assistente_pessoal
+    ? getAssistantAccess(ctx.userId).then((access) =>
+        access.ready
+          ? moodLevelsBetween(ctx, day ?? range.start, day ?? range.end)
+          : null,
+      )
+    : null;
+  const [list, totals, moodByDay] = await Promise.all([
     listTransactions(ctx, {
-      start: range.start,
-      end: range.end,
+      start: day ?? range.start,
+      end: day ?? range.end,
       accountId: accountId ?? undefined,
       categoryIds: categoryId
         ? statementCategoryIds(categories, categoryId)
@@ -128,6 +148,7 @@ async function Statement({
     totalsFromList
       ? null
       : periodTotals(ctx, range.start, range.end, accountId ?? undefined),
+    moods,
   ]);
   const [annotated, sharing] = await Promise.all([
     flags.alerta_dia_nao_util
@@ -155,10 +176,24 @@ async function Statement({
   const summary = totals
     ? { ...totals, transferCents: 0 }
     : summarize(list.items);
-  const monthName = monthLabel(range.month).replace(/ de \d+$/, "");
+  const wholeMonthName = monthLabel(range.month).replace(/ de \d+$/, "");
+  // With a day, the texts speak of it ("10 de dezembro"), and the link at the
+  // end opens its whole month; switching months drops the day.
+  const monthName = day
+    ? fullDateLabel(day).replace(/ de \d+$/, "")
+    : wholeMonthName;
   const previous = shiftMonth(range.month, -1);
   const hrefFor = (month: string) =>
-    statementHref({ ...filters, month }, currentMonth);
+    statementHref({ ...filters, day: null, month }, currentMonth);
+  const previousMonth = day
+    ? {
+        href: statementHref({ ...filters, day: null }, currentMonth),
+        name: `${wholeMonthName} inteiro`,
+      }
+    : {
+        href: hrefFor(previous),
+        name: monthLabel(previous).replace(/ de \d+$/, ""),
+      };
 
   const filterAccounts: FilterAccount[] = accounts.map((item) => ({
     id: item.id,
@@ -219,15 +254,13 @@ async function Statement({
           hasMore={list.hasMore}
           today={ctx.todayIso}
           monthName={monthName}
-          previousMonth={{
-            href: hrefFor(previous),
-            name: monthLabel(previous).replace(/ de \d+$/, ""),
-          }}
-          filtered={hasActiveFilters(filters)}
+          previousMonth={previousMonth}
+          filtered={hasActiveFilters({ ...filters, day: null })}
           query={filters.q}
           categories={filterCategories}
           tags={tags}
           sharing={sharing ? sharing[0] : null}
+          moods={moodByDay ? Object.fromEntries(moodByDay) : null}
         />
       </div>
     </>

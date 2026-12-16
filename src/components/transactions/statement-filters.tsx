@@ -10,10 +10,12 @@ import {
 } from "@/components/ui/sheet-search";
 import { afterSheetsClose } from "@/components/ui/use-back-to-close";
 import { categoryLabel } from "@/lib/categories/hierarchy";
+import { shortDateLabel } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import {
   categoryTree,
   filterOptionGroups,
+  isIsoDay,
   type KindParam,
   type OptionGroup,
 } from "./statement-params";
@@ -73,7 +75,7 @@ function TagOptionIcon() {
 /**
  * Filter chips of the statement (doc 02 §5.12, §6.4): Conta, Categoria,
  * Etiqueta (only for someone who has tags), Tipo and Pendentes in a row that
- * scrolls sideways. An active chip turns
+ * scrolls sideways, after "Dia …" when a link narrowed it to one day. An active chip turns
  * --primary-soft with its own "×"; each list opens in a choice sheet.
  */
 export function StatementFilterBar({
@@ -99,8 +101,11 @@ export function StatementFilterBar({
   );
   const tag = tags.find((item) => item.id === filters.etiqueta?.toLowerCase());
   const kind = KIND_OPTIONS.find((item) => item.value === filters.tipo);
+  // `?dia=` (a link from another screen) narrows the list to one day; the
+  // server ignores a malformed one, so the chip shows only a real day.
+  const day = isIsoDay(filters.dia) ? filters.dia : null;
   const anyActive = Boolean(
-    account || category || tag || kind || filters.status,
+    day || account || category || tag || kind || filters.status,
   );
 
   // Each list has a sheet of its own, and a sheet closes only itself: a tap
@@ -221,6 +226,11 @@ export function StatementFilterBar({
           anyActive ? "pr-4" : "pr-gutter",
         )}
       >
+        {day ? (
+          <ToggleChip pressed onClick={() => void setFilters({ dia: null })}>
+            {`Dia ${shortDateLabel(day)}`}
+          </ToggleChip>
+        ) : null}
         <FilterChip
           label="Conta"
           value={account?.name ?? null}
@@ -279,6 +289,7 @@ export function StatementFilterBar({
           type="button"
           onClick={() => {
             void setFilters({
+              dia: null,
               conta: null,
               categoria: null,
               etiqueta: null,

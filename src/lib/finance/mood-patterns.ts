@@ -7,7 +7,7 @@ import { assertCents } from "./money";
  * `assistente_pessoal`): what tends to go together in a person's records over
  * a window, only when the data is enough and no single atypical day (or week)
  * creates the difference. Never a cause. Extends `spendingByMood`, which stays
- * as it is for the "Seus gastos e o humor" card.
+ * as it is for the "Dinheiro e humor" card.
  */
 
 /** Recorded days each group needs (spending, category, income days). */

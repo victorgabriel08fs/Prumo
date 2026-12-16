@@ -359,3 +359,24 @@ test.describe("Bruno, sem a flag", () => {
     }
   });
 });
+
+test.describe("Ana, Ver no Extrato", () => {
+  test.setTimeout(120_000);
+
+  test("o link do Neste dia leva ao Extrato do próprio dia", async ({
+    page,
+  }) => {
+    const { yesterday } = DAYS();
+    await page.goto(`/assistente/diario/${yesterday}`);
+    const link = page.getByRole("link", { name: "Ver no Extrato" });
+    await expect(link).toBeVisible({ timeout: 30_000 });
+    await expect(link).toHaveAttribute("href", new RegExp(`dia=${yesterday}`));
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/extrato\\?.*dia=${yesterday}`), {
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole("button", { name: /^Dia \d{1,2}\/[a-zç]{3}$/ }),
+    ).toBeVisible({ timeout: 30_000 });
+  });
+});

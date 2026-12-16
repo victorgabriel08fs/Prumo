@@ -1,9 +1,11 @@
 /**
  * URL state of the statement (doc 02 §4.1, §6.4): `/extrato?mes=2026-10&
- * conta=…&categoria=…&etiqueta=…&tipo=despesa&status=pendente&q=farmácia`. Pure, so the
+ * conta=…&categoria=…&etiqueta=…&tipo=despesa&status=pendente&q=farmácia`
+ * (`dia=2026-10-10` narrows it to one day). Pure, so the
  * server page and the client filters read and write it the same way.
  */
 
+import { iso, parse } from "@/lib/finance/dates";
 import { matchesSearch } from "@/lib/format/search";
 
 export const KIND_PARAMS = ["receita", "despesa", "transferencia"] as const;
@@ -32,6 +34,8 @@ export const MAX_QUERY_LENGTH = 60;
 export type StatementFilters = {
   /** `YYYY-MM`; null = the current period. */
   month: string | null;
+  /** `YYYY-MM-DD`: only this day (its financial month wins over `month`). */
+  day: string | null;
   accountId: string | null;
   categoryId: string | null;
   tagId: string | null;
@@ -45,6 +49,18 @@ type RawParams = Record<string, string | string[] | undefined>;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A real calendar day as `YYYY-MM-DD` (2026-02-30 is not). */
+export function isIsoDay(value: string | null | undefined): value is string {
+  if (typeof value !== "string" || !DAY.test(value)) return false;
+  try {
+    return iso(parse(value)) === value;
+  } catch {
+    return false;
+  }
+}
 
 function single(value: string | string[] | undefined): string | null {
   const text = Array.isArray(value) ? value[0] : value;
@@ -67,6 +83,7 @@ export function isUuid(value: string | null | undefined): value is string {
 /** Reads the search params; anything malformed is ignored, never trusted. */
 export function parseStatementParams(params: RawParams): StatementFilters {
   const month = single(params.mes);
+  const day = single(params.dia);
   const account = single(params.conta);
   const category = single(params.categoria);
   const tag = single(params.etiqueta);
@@ -74,6 +91,7 @@ export function parseStatementParams(params: RawParams): StatementFilters {
   const status = oneOf(single(params.status), STATUS_PARAMS);
   return {
     month: month && MONTH.test(month) ? month : null,
+    day: isIsoDay(day) ? day : null,
     accountId: isUuid(account) ? account.toLowerCase() : null,
     categoryId: isUuid(category) ? category.toLowerCase() : null,
     tagId: isUuid(tag) ? tag.toLowerCase() : null,
@@ -86,7 +104,8 @@ export function parseStatementParams(params: RawParams): StatementFilters {
 /** Filters other than the month are on (they change the empty state and the summary). */
 export function hasActiveFilters(filters: StatementFilters): boolean {
   return Boolean(
-    filters.accountId ||
+    filters.day ||
+      filters.accountId ||
       filters.categoryId ||
       filters.tagId ||
       filters.kind ||
@@ -126,6 +145,7 @@ export function statementHref(
   if (filters.month && filters.month !== currentMonth) {
     params.set("mes", filters.month);
   }
+  if (filters.day) params.set("dia", filters.day);
   if (filters.accountId) params.set("conta", filters.accountId);
   if (filters.categoryId) params.set("categoria", filters.categoryId);
   if (filters.tagId) params.set("etiqueta", filters.tagId);
@@ -145,6 +165,7 @@ export function pendingBillsHref(month: string, currentMonth: string): string {
   return statementHref(
     {
       month,
+      day: null,
       accountId: null,
       categoryId: null,
       tagId: null,
