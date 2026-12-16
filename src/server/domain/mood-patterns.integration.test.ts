@@ -168,12 +168,8 @@ describe("moodPatternsOf with recurring expenses", () => {
       await d.mood.saveMoodEntry(carla, { day: day(n), level: 5 });
     }
     const result = await d.patterns.moodPatternsOf(carla);
-    expect(result.patterns.some((p) => p.kind === "spending_mood")).toBe(
-      false,
-    );
-    expect(result.patterns.some((p) => p.kind === "category_mood")).toBe(
-      false,
-    );
+    expect(result.patterns.some((p) => p.kind === "spending_mood")).toBe(false);
+    expect(result.patterns.some((p) => p.kind === "category_mood")).toBe(false);
   });
 });
 
