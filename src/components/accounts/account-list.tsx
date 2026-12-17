@@ -1,5 +1,8 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { DonutBreakdown } from "@/components/charts/donut-breakdown";
+import { donutSummary } from "@/components/charts/donut-model";
+import { foldSlices } from "@/components/charts/slices";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { Money } from "@/components/money/money";
 import { Card } from "@/components/ui/card";
@@ -15,6 +18,7 @@ import {
   accountTypeLabel,
   cardUsage,
 } from "./account-meta";
+import { assetSlices } from "./assets-model";
 
 const sum = (accounts: AccountListItem[]) =>
   accounts.reduce((total, account) => total + account.balanceCents, 0);
@@ -33,6 +37,10 @@ export function NetWorthHero({ accounts }: { accounts: AccountListItem[] }) {
       (account) => accountGroupOf(account.type) === group.value,
     ),
   })).filter((group) => group.accounts.length > 0);
+
+  const assets = assetSlices(counted);
+  const slices = foldSlices(assets.slices, () => "Outros");
+  const hasCard = counted.some((account) => account.type === "credit_card");
 
   return (
     <Card className="p-5">
@@ -62,6 +70,35 @@ export function NetWorthHero({ accounts }: { accounts: AccountListItem[] }) {
             </div>
           ))}
         </dl>
+      ) : null}
+      {slices.length >= 2 ? (
+        <section
+          aria-labelledby="contas-ativos"
+          className="mt-4 flex flex-col gap-3 border-t border-border pt-4"
+        >
+          <h3
+            id="contas-ativos"
+            className="text-callout font-semibold text-fg-2"
+          >
+            Onde está o seu dinheiro
+          </h3>
+          <DonutBreakdown
+            slices={slices}
+            totalCents={assets.totalCents}
+            centerLabel="Ativos"
+            summary={donutSummary("Ativos", slices, assets.totalCents)}
+            hiddenSummary={donutSummary("Ativos", slices, assets.totalCents, {
+              hideValues: true,
+            })}
+            tableCaption="Ativos por grupo"
+            nameHeader="Grupo"
+          />
+          {hasCard ? (
+            <p className="text-caption text-fg-3">
+              Sem os cartões, que entram como dívida.
+            </p>
+          ) : null}
+        </section>
       ) : null}
     </Card>
   );
@@ -235,7 +272,7 @@ export function AccountsSkeleton() {
       label="Carregando as contas…"
       className="flex flex-col gap-7"
     >
-      <Skeleton className="h-44 rounded-card" />
+      <Skeleton className="h-195 rounded-card min-[25rem]:h-180 min-[28rem]:h-131" />
       {[2, 1].map((rows) => (
         <div key={rows} className="flex flex-col gap-3">
           <Skeleton className="h-4 w-28 rounded-chip" />
