@@ -5,6 +5,8 @@ import {
   fillUpLine,
   lastReadingLine,
   monthShortLabel,
+  monthSpendLine,
+  monthSpendSpoken,
   odometerHint,
   RANGE_COMPARE_NONE,
   RANGE_COMPARE_PROMPT,
@@ -150,9 +152,10 @@ describe("buildVehicleView", () => {
     expect(view.items[0]?.closesKmPerLiter).toBeCloseTo(12, 5);
     expect(view.items[1]?.closesKmPerLiter).toBeNull();
     expect(view.last).toEqual({ occurredOn: "2026-12-10", odometerKm: 10_420 });
-    expect(view.months).toHaveLength(1);
-    expect(plain(view.months[0]?.detail ?? "")).toBe(
-      "3 abastecimentos · 75,00 l",
+    const december = view.monthSeries.at(-1);
+    expect(december?.count).toBe(3);
+    expect(plain(monthSpendLine(december as never))).toBe(
+      "dezembro de 2026 · 3 abastecimentos · 75,00 l",
     );
   });
 
@@ -199,7 +202,7 @@ describe("buildVehicleView", () => {
     expect(view.lastPriceMillis.gasoline).toBe(5900);
   });
 
-  it("keeps only the last six months", () => {
+  it("keeps six contiguous months ending in the current one, with zeros", () => {
     const fillUps = Array.from({ length: 8 }, (_, index) =>
       row(`f${index}`, {
         occurredOn: `2026-0${index + 1}-10`,
@@ -210,8 +213,87 @@ describe("buildVehicleView", () => {
       { fuel: "gasoline", tankMl: null, fillUps },
       "2026-08-20",
     );
-    expect(view.months).toHaveLength(6);
-    expect(view.months[0]?.month).toBe("2026-08");
+    expect(view.monthSeries.map((point) => point.month)).toEqual([
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+    ]);
+    expect(view.monthSeries.map((point) => point.count)).toEqual([
+      1, 1, 1, 1, 1, 1,
+    ]);
+  });
+
+  it("fills the months without fill-ups with zeros and marks the current one", () => {
+    const view = buildVehicleView(
+      {
+        fuel: "gasoline",
+        tankMl: null,
+        fillUps: [row("a", { occurredOn: "2026-07-10" })],
+      },
+      "2026-12-14",
+    );
+    expect(view.monthSeries.map((point) => point.month)).toEqual([
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+    ]);
+    expect(view.monthSeries.map((point) => point.totalCents)).toEqual([
+      23_600, 0, 0, 0, 0, 0,
+    ]);
+    expect(view.monthSeries.map((point) => point.partial)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(view.monthSeries[0]?.abbrev).toBe("jul");
+  });
+
+  it("crosses the year boundary", () => {
+    const view = buildVehicleView(
+      { fuel: "gasoline", tankMl: null, fillUps: [row("a")] },
+      "2027-02-03",
+    );
+    expect(view.monthSeries.map((point) => point.month)).toEqual([
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2027-01",
+      "2027-02",
+    ]);
+  });
+
+  it("words the strip and the spoken column, hiding amounts in privacy mode", () => {
+    const view = buildVehicleView(
+      {
+        fuel: "gasoline",
+        tankMl: null,
+        fillUps: [row("a", { occurredOn: "2026-12-01" })],
+      },
+      TODAY,
+    );
+    const [november, december] = view.monthSeries.slice(-2);
+    expect(monthSpendLine(november as never)).toBe(
+      "novembro de 2026 · nenhum abastecimento",
+    );
+    expect(monthSpendSpoken(november as never)).toBe(
+      "novembro de 2026: nenhum abastecimento",
+    );
+    expect(plain(monthSpendSpoken(december as never))).toBe(
+      "dezembro de 2026: R$ 236 em 1 abastecimento",
+    );
+    expect(monthSpendSpoken(december as never, { hideValues: true })).toBe(
+      "dezembro de 2026: valor oculto em 1 abastecimento",
+    );
   });
 });
 
