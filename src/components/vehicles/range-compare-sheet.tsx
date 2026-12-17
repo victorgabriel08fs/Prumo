@@ -23,7 +23,7 @@ import {
   restoreRangeReadingAction,
 } from "@/server/actions/vehicles";
 import type { RangeReadingSnapshot } from "@/server/domain/vehicles";
-import { rangeCompareView, readingLine } from "./model";
+import { RANGE_READINGS_SHOWN, rangeCompareView, readingLine } from "./model";
 
 function fieldErrors(result: ActionResultLike) {
   return (
@@ -224,7 +224,7 @@ export function RangeCompareSheet({
             Leituras salvas
           </h3>
           <ul className="overflow-hidden rounded-2xl bg-surface-2 [&>li+li]:border-t [&>li+li]:border-border">
-            {readings.map((reading) => (
+            {readings.slice(0, RANGE_READINGS_SHOWN).map((reading) => (
               <SavedReading key={reading.id} reading={reading} />
             ))}
           </ul>

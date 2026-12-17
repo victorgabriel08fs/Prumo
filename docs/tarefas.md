@@ -271,6 +271,10 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Veículo: gráfico da precisão (versão 0.36.0) — 17/12/2026
+
+- [x] Card "Precisão da autonomia": linha "Precisão a cada leitura" (0–100%, scrub, tabela Leitura · Odômetro · Precisão) com 2 ou mais leituras salvas; `readingPrecisionSeries` calcula cada ponto como a folha "Comparar autonomia" mostraria na hora (só dados anteriores, consumo médio atual). Docs/02 §6.21. A tela carrega as 24 leituras mais recentes (o gráfico vai até 24 pontos); a folha continua listando as 5 últimas.
+
 ### Gráficos nos resumos (versão 0.35.0) — 17/12/2026
 
 - [x] Toda tela de resumo ganhou ao menos um gráfico (doc 02 §9.1, §9.6): rosca de até 6 fatias com legenda de valor e % e "Ver como tabela" (`DonutChart`, `DonutBreakdown`, `foldSlices`), barras de comparação (`CompareBars`) e a barra ranqueada extraída (`RankBar`). Sem schema, migração, `'use cache'`, variável de ambiente nem CSP novos, e sem flag nem novidade.

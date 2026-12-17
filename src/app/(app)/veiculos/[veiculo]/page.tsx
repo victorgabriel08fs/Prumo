@@ -110,7 +110,7 @@ function VehicleSkeleton() {
         <Skeleton className="h-28 rounded-card" />
         <Skeleton className="h-28 rounded-card" />
       </div>
-      <Skeleton className="h-28 rounded-card" />
+      <Skeleton className="h-56 rounded-card min-[27rem]:h-51.5 lg:h-46" />
       <Skeleton className="h-24 rounded-card" />
       <Skeleton className="h-104 rounded-card min-[27rem]:h-100 lg:h-94" />
       <Skeleton className="h-40 rounded-card" />

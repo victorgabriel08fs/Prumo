@@ -8,6 +8,7 @@ import {
   monthSpendLine,
   monthSpendSpoken,
   odometerHint,
+  precisionSummary,
   RANGE_COMPARE_NONE,
   RANGE_COMPARE_PROMPT,
   RANGE_COMPARE_REFILLED,
@@ -16,6 +17,7 @@ import {
   rangeCompareView,
   rangeSentence,
   readingLine,
+  readingPrecisionSeries,
   vehicleSummaryLine,
   vehiclesSettingsLine,
 } from "./model";
@@ -541,4 +543,86 @@ describe("rangeCompareView", () => {
   function reading(odometerKm: number, rangeKm: number) {
     return { id: `r${odometerKm}`, occurredOn: TODAY, odometerKm, rangeKm };
   }
+});
+
+describe("readingPrecisionSeries", () => {
+  const full = row("f", {
+    occurredOn: "2026-12-11",
+    odometerKm: 33_520,
+    dashboardRangeKm: 560,
+  });
+  const reading = (id: string, odometerKm: number, rangeKm: number) => ({
+    id,
+    occurredOn: "2026-12-14",
+    odometerKm,
+    rangeKm,
+  });
+  const common = { tankMl: 44_000, kmPerLiter: 10.5 };
+  const shown = (precision: number) => `${Math.round(precision * 100)}%`;
+
+  it("gives what the form shows for the reading, ordered by odometer", () => {
+    const readings = [reading("b", 33_700, 330), reading("a", 33_640, 420)];
+    const series = readingPrecisionSeries({
+      ...common,
+      fillUps: [full],
+      readings,
+    });
+    expect(series.map((point) => point.id)).toEqual(["a", "b"]);
+    for (const point of series) {
+      const view = rangeCompareView({
+        ...common,
+        fillUps: [full],
+        readings: readings.filter((r) => r.odometerKm < point.odometerKm),
+        initialOdometerKm: null,
+        odometerKm: point.odometerKm,
+        rangeKm: readings.find((r) => r.id === point.id)?.rangeKm ?? null,
+      });
+      expect(plain(view.headline)).toBe(
+        `Precisão do computador de bordo: ${shown(point.precision)}`,
+      );
+    }
+    expect(shown(series[0]?.precision ?? 0)).toBe("77%");
+  });
+
+  it("ignores fill-ups and readings that came after", () => {
+    const alone = readingPrecisionSeries({
+      ...common,
+      fillUps: [full],
+      readings: [reading("a", 33_640, 420)],
+    });
+    const later = readingPrecisionSeries({
+      ...common,
+      fillUps: [
+        full,
+        row("g", { odometerKm: 34_000, fullTank: true, dashboardRangeKm: 500 }),
+      ],
+      readings: [reading("a", 33_640, 420), reading("z", 33_900, 100)],
+    });
+    expect(later[0]).toEqual(alone[0]);
+  });
+
+  it("leaves out readings that cannot be measured", () => {
+    // Nothing before it, and a fill-up in between (the tank was refilled).
+    const series = readingPrecisionSeries({
+      ...common,
+      fillUps: [full],
+      readings: [reading("early", 33_000, 400), reading("a", 33_640, 420)],
+    });
+    expect(series.map((point) => point.id)).toEqual(["a"]);
+    expect(
+      readingPrecisionSeries({ ...common, fillUps: [], readings: [] }),
+    ).toEqual([]);
+  });
+
+  it("summarises the series for a screen reader", () => {
+    const series = readingPrecisionSeries({
+      ...common,
+      fillUps: [full],
+      readings: [reading("a", 33_640, 420), reading("b", 33_700, 330)],
+    });
+    expect(precisionSummary(series)).toMatch(
+      /^Precisão do computador de bordo em 2 leituras: de \d+% a \d+%, última \d+%\.$/,
+    );
+    expect(precisionSummary([])).toBe("");
+  });
 });

@@ -18,7 +18,11 @@ import { ConsumptionCard } from "./consumption-card";
 import { FillUpList } from "./fill-up-list";
 import { FillUpSheet } from "./fill-up-sheet";
 import { FuelChoiceSheet } from "./fuel-choice-sheet";
-import { buildVehicleView, type FillUpItem } from "./model";
+import {
+  buildVehicleView,
+  type FillUpItem,
+  readingPrecisionSeries,
+} from "./model";
 import { MonthlySpendCard } from "./monthly-spend-card";
 import { RangeAccuracyCard } from "./range-accuracy-card";
 import { RangeCompareSheet } from "./range-compare-sheet";
@@ -74,6 +78,16 @@ export function VehicleDetail({
     }
   }, [cleanUrl, sheet.isOpen, router, vehicle.id]);
 
+  const precisionSeries = useMemo(
+    () =>
+      readingPrecisionSeries({
+        fillUps: vehicle.fillUps,
+        readings: vehicle.rangeReadings,
+        tankMl: vehicle.tankMl,
+        kmPerLiter: view.kmPerLiter,
+      }),
+    [vehicle.fillUps, vehicle.rangeReadings, vehicle.tankMl, view.kmPerLiter],
+  );
   const empty = view.items.length === 0;
   const flex = vehicle.fuel === "flex";
   const ethanol = view.perFuel.find((entry) => entry.fuel === "ethanol");
@@ -117,6 +131,7 @@ export function VehicleDetail({
           <RangeAccuracyCard
             range={view.range}
             lastReadingLine={view.lastReadingLine}
+            precision={precisionSeries}
             onEditVehicle={() => sheet.show({ kind: "vehicle" })}
             onCompare={() => sheet.show({ kind: "range" })}
           />

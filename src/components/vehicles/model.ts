@@ -13,6 +13,7 @@ import {
   type FuelKind,
   monthlySpend,
   pricePerLiterMillis,
+  type RangeReference,
   rangeAccuracy,
   rangePrecision,
   rangeReference,
@@ -297,6 +298,9 @@ export const RANGE_COMPARE_NONE =
   "Ainda não há leitura anterior. Salve esta para comparar na próxima.";
 export const RANGE_COMPARE_REFILLED =
   "Você abasteceu depois da última leitura. Salve esta para comparar na próxima.";
+/** How many saved readings "Comparar autonomia" lists (the latest ones). */
+export const RANGE_READINGS_SHOWN = 5;
+
 export const RANGE_NEEDS_TANK =
   "Informe a capacidade do tanque no veículo para medir a precisão na hora.";
 export const RANGE_NEEDS_AVERAGE =
@@ -327,6 +331,72 @@ export type RangeCompareView = {
   /** The live result, one sentence per line. */
   lines: string[];
 };
+
+type ReadingMeasure = {
+  /** Why there is no trend: a fill-up since the reference, or no reference. */
+  referenceKind: "none" | "refilled" | "ok";
+  left: ReturnType<typeof estimateFuelLeft> | null;
+  now: ReturnType<typeof checkDashboardRange> | null;
+  trend: {
+    reference: RangeReference;
+    result: ReturnType<typeof compareRange>;
+  } | null;
+};
+
+/**
+ * What a reading (odometer, dashboard range) measures against the fill-ups and
+ * readings given: 1. right now, the dashboard against the fuel left by the
+ * average consumption since the last full tank (partial fill-ups added);
+ * 2. since the reference, did the dashboard go down as much as the car was
+ * driven? Shared by the form and the precision chart.
+ */
+function measureReading(
+  input: Pick<
+    RangeCompareInput,
+    "fillUps" | "readings" | "tankMl" | "kmPerLiter"
+  >,
+  odometer: number,
+  range: number,
+): ReadingMeasure {
+  let lastFull: FillUpPoint | null = null;
+  for (const point of input.fillUps) {
+    if (!point.fullTank || point.odometerKm > odometer) continue;
+    if (!lastFull || point.odometerKm > lastFull.odometerKm) lastFull = point;
+  }
+  let addedMl = 0;
+  for (const point of input.fillUps) {
+    if (
+      lastFull &&
+      point.odometerKm > lastFull.odometerKm &&
+      point.odometerKm <= odometer
+    ) {
+      addedMl += point.litersMl;
+    }
+  }
+  const left =
+    lastFull && input.kmPerLiter !== null
+      ? estimateFuelLeft({
+          tankMl: input.tankMl,
+          kmPerLiter: input.kmPerLiter,
+          lastFullTankOdometerKm: lastFull.odometerKm,
+          nowOdometerKm: odometer,
+          addedMl,
+        })
+      : null;
+  const now = left && left.km > 0 ? checkDashboardRange(range, left.km) : null;
+  const found = rangeReference(input.fillUps, input.readings, odometer);
+  const trend =
+    found.kind === "ok"
+      ? {
+          reference: found.reference,
+          result: compareRange(found.reference, {
+            odometerKm: odometer,
+            rangeKm: range,
+          }),
+        }
+      : null;
+  return { referenceKind: found.kind, left, now, trend };
+}
 
 /**
  * "Comparar autonomia" (doc 02 §6.21, doc 03 §15): validates what is typed
@@ -382,48 +452,11 @@ export function rangeCompareView(input: RangeCompareInput): RangeCompareView {
   // The field errors already say what is wrong; repeating the prompt would not.
   if (!valid) return { ...view, lines: [] };
 
-  // 1. Right now: the dashboard against the fuel left by the average
-  //    consumption since the last full tank (partial fill-ups added).
-  let lastFull: FillUpPoint | null = null;
-  for (const point of input.fillUps) {
-    if (!point.fullTank || point.odometerKm > odometer) continue;
-    if (!lastFull || point.odometerKm > lastFull.odometerKm) lastFull = point;
-  }
-  let addedMl = 0;
-  for (const point of input.fillUps) {
-    if (
-      lastFull &&
-      point.odometerKm > lastFull.odometerKm &&
-      point.odometerKm <= odometer
-    ) {
-      addedMl += point.litersMl;
-    }
-  }
-  const left =
-    lastFull && input.kmPerLiter !== null
-      ? estimateFuelLeft({
-          tankMl: input.tankMl,
-          kmPerLiter: input.kmPerLiter,
-          lastFullTankOdometerKm: lastFull.odometerKm,
-          nowOdometerKm: odometer,
-          addedMl,
-        })
-      : null;
-  const now = left && left.km > 0 ? checkDashboardRange(range, left.km) : null;
-
-  // 2. Since the last reading: did the dashboard go down as much as the car
-  //    was driven?
-  const found = rangeReference(input.fillUps, input.readings, odometer);
-  const trend =
-    found.kind === "ok"
-      ? {
-          reference: found.reference,
-          result: compareRange(found.reference, {
-            odometerKm: odometer,
-            rangeKm: range,
-          }),
-        }
-      : null;
+  const { referenceKind, left, now, trend } = measureReading(
+    input,
+    odometer,
+    range,
+  );
   const trendSentence = trend
     ? `Desde ${formatKm(trend.reference.odometerKm)} (${shortDateLabel(trend.reference.occurredOn)}), você rodou ${formatKm(trend.result.drivenKm)} e ${
         trend.result.dropKm >= 0
@@ -471,8 +504,76 @@ export function rangeCompareView(input: RangeCompareInput): RangeCompareView {
   return {
     ...view,
     lines: [
-      found.kind === "refilled" ? RANGE_COMPARE_REFILLED : RANGE_COMPARE_NONE,
+      referenceKind === "refilled"
+        ? RANGE_COMPARE_REFILLED
+        : RANGE_COMPARE_NONE,
       missing,
     ],
   };
+}
+
+export type ReadingPrecisionPoint = {
+  id: string;
+  occurredOn: string;
+  odometerKm: number;
+  /** 0–1, as `rangePrecision` gives it. */
+  precision: number;
+};
+
+/**
+ * Precision of each saved reading (doc 02 §6.21), the same number
+ * `rangeCompareView` shows as "Precisão do computador de bordo" had the
+ * reading been typed back then: only fill-ups and readings before it count.
+ * It uses the vehicle's current average `kmPerLiter` (the history of the
+ * average is not kept), so a past point can move when the average does.
+ * Readings with no measurable precision are left out; ordered by odometer.
+ */
+export function readingPrecisionSeries(input: {
+  fillUps: readonly FillUpPoint[];
+  readings: readonly SavedRangeReading[];
+  tankMl: number | null;
+  kmPerLiter: number | null;
+}): ReadingPrecisionPoint[] {
+  const series: ReadingPrecisionPoint[] = [];
+  for (const reading of input.readings) {
+    const before = {
+      fillUps: input.fillUps.filter(
+        (point) => point.odometerKm < reading.odometerKm,
+      ),
+      readings: input.readings.filter(
+        (other) => other.odometerKm < reading.odometerKm,
+      ),
+      tankMl: input.tankMl,
+      kmPerLiter: input.kmPerLiter,
+    };
+    const { now, trend } = measureReading(
+      before,
+      reading.odometerKm,
+      reading.rangeKm,
+    );
+    const precision = now?.precision ?? trend?.result.precision ?? null;
+    if (precision === null) continue;
+    series.push({
+      id: reading.id,
+      occurredOn: reading.occurredOn,
+      odometerKm: reading.odometerKm,
+      precision,
+    });
+  }
+  return series.sort((a, b) => a.odometerKm - b.odometerKm);
+}
+
+/** "Precisão do computador de bordo em 5 leituras: de 88% a 95%, última 92%." */
+export function precisionSummary(
+  points: readonly ReadingPrecisionPoint[],
+): string {
+  const values = points.map((point) => point.precision);
+  const last = points.at(-1);
+  if (!last) return "";
+  return `Precisão do computador de bordo em ${points.length} leituras: de ${formatPrecision(Math.min(...values))} a ${formatPrecision(Math.max(...values))}, última ${formatPrecision(last.precision)}.`;
+}
+
+/** "14/dez, 33.640 km: precisão 92%": one position of the scrub. */
+export function precisionValueText(point: ReadingPrecisionPoint): string {
+  return `${shortDateLabel(point.occurredOn)}, ${formatKm(point.odometerKm)}: precisão ${formatPrecision(point.precision)}`;
 }
