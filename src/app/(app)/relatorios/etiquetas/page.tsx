@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { entriesLabel } from "@/app/(app)/ajustes/etiquetas/messages";
 import { EmptyState } from "@/components/app/empty-state";
+import { RankBar } from "@/components/charts/rank-bar";
 import { Money } from "@/components/money/money";
 import { parseReportPeriod } from "@/components/reports/model";
 import { ReportEndNote } from "@/components/reports/report-month";
@@ -95,6 +96,10 @@ async function Tags({
     );
   }
 
+  const maxExpense = Math.max(
+    0,
+    ...breakdown.items.map((item) => item.expenseCents),
+  );
   return (
     <>
       {note}
@@ -122,46 +127,53 @@ async function Tags({
                       range.month,
                       currentMonth,
                     )}
-                    className="flex min-h-14 items-center gap-3 rounded-control px-2 py-2 transition-colors duration-100 hover:bg-surface-2/60 active:bg-surface-2"
+                    className="flex min-h-14 flex-col justify-center gap-1.5 rounded-control px-2 py-2 transition-colors duration-100 hover:bg-surface-2/60 active:bg-surface-2"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2"
-                    >
-                      <Tag className="size-5" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-callout font-semibold text-fg">
-                        {name}
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2"
+                      >
+                        <Tag className="size-5" />
                       </span>
-                      <span className="text-caption text-fg-3">
-                        {entriesLabel(item.count)}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end">
-                      <span className="sr-only">Despesas </span>
-                      <Money
-                        cents={item.expenseCents}
-                        variant="callout"
-                        tone="neutral"
-                        sign="never"
-                        className="font-bold"
-                      />
-                      {item.incomeCents > 0 ? (
-                        <span className="text-caption text-fg-3">
-                          Receitas{" "}
-                          <Money
-                            cents={item.incomeCents}
-                            variant="caption"
-                            tone="income"
-                          />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-callout font-semibold text-fg">
+                          {name}
                         </span>
-                      ) : null}
+                        <span className="text-caption text-fg-3">
+                          {entriesLabel(item.count)}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end">
+                        <span className="sr-only">Despesas </span>
+                        <Money
+                          cents={item.expenseCents}
+                          variant="callout"
+                          tone="neutral"
+                          sign="never"
+                          className="font-bold"
+                        />
+                        {item.incomeCents > 0 ? (
+                          <span className="text-caption text-fg-3">
+                            Receitas{" "}
+                            <Money
+                              cents={item.incomeCents}
+                              variant="caption"
+                              tone="income"
+                            />
+                          </span>
+                        ) : null}
+                      </span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-5 shrink-0 text-fg-3"
+                      />
                     </span>
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="size-5 shrink-0 text-fg-3"
-                    />
+                    {item.expenseCents > 0 ? (
+                      <span className="flex pr-8 pl-13">
+                        <RankBar value={item.expenseCents} max={maxExpense} />
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );

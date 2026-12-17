@@ -15,6 +15,7 @@ import { monthName } from "@/components/charts/format";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { Money } from "@/components/money/money";
 import { parseReportPeriod } from "@/components/reports/model";
+import { TagCategoriesCard } from "@/components/reports/tag-categories-card";
 import {
   clampReportMonth,
   parseMonthParam,
@@ -176,6 +177,12 @@ async function Detail({
         </section>
       </Card>
 
+      <TagCategoriesCard
+        categories={detail.categories}
+        totalCents={detail.expenseCents}
+        windowCaption={reportWindowCaption(range, period)}
+      />
+
       <Button asChild variant="tonal" className="max-w-full">
         <Link href={statementHref}>
           {period === 1
@@ -239,6 +246,9 @@ function DetailSkeleton() {
     <LoadingRegion className="flex flex-col gap-4">
       <Skeleton className="h-11 w-48 rounded-chip" />
       <Skeleton className="h-36 rounded-card" />
+      <div className="@container">
+        <Skeleton className="h-120 rounded-card @min-[24rem]:h-75" />
+      </div>
       <Skeleton className="h-12 rounded-control" />
       <Skeleton className="h-96 rounded-card" />
     </LoadingRegion>

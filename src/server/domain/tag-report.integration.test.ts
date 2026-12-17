@@ -242,6 +242,76 @@ describe("tagBreakdown", () => {
   });
 });
 
+describe("tagDetail categories", () => {
+  it("adds a subcategory into its main category and leaves income out", async () => {
+    const detail = await d.report.tagDetail(
+      ctx.ana,
+      tag.viagem,
+      "2026-10-01",
+      "2026-10-31",
+    );
+    expect(detail?.categories).toEqual([
+      { categoryId: cats.market, name: "Mercado", cents: 12_500 },
+    ]);
+  });
+
+  it("groups entries without a category as Sem categoria, largest first", async () => {
+    const extra = (await d.tags.ensureTag("ana", "extra")).id;
+    await add("ana", {
+      amountCents: 9_000,
+      categoryId: null,
+      occurredOn: "2026-10-03",
+      tagIds: [extra],
+    });
+    await add("ana", {
+      amountCents: 1_500,
+      occurredOn: "2026-10-04",
+      tagIds: [extra],
+    });
+    const detail = await d.report.tagDetail(
+      ctx.ana,
+      extra,
+      "2026-10-01",
+      "2026-10-31",
+    );
+    expect(detail?.categories).toEqual([
+      { categoryId: null, name: "Sem categoria", cents: 9_000 },
+      { categoryId: cats.market, name: "Mercado", cents: 1_500 },
+    ]);
+  });
+
+  it("ignores pending, deleted and out-of-window entries", async () => {
+    const detail = await d.report.tagDetail(
+      ctx.ana,
+      tag.viagem,
+      "2026-09-01",
+      "2026-09-30",
+    );
+    expect(detail?.categories).toEqual([
+      { categoryId: cats.market, name: "Mercado", cents: 7_000 },
+    ]);
+  });
+
+  it("never reads another person's entries", async () => {
+    const own = await d.report.tagDetail(
+      ctx.bruno,
+      brunoTag,
+      "2026-10-01",
+      "2026-10-31",
+    );
+    expect(own?.categories.map((row) => row.cents)).toEqual([55_000]);
+    // Ana's tag id seen by Bruno is not a tag of his: no detail at all.
+    expect(
+      await d.report.tagDetail(
+        ctx.bruno,
+        tag.viagem,
+        "2026-10-01",
+        "2026-10-31",
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("tagDetail", () => {
   it("totals and lists the paid entries, newest first, with the category path", async () => {
     const detail = await d.report.tagDetail(
