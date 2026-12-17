@@ -1,5 +1,6 @@
 import { Ellipsis } from "lucide-react";
 import Link from "next/link";
+import { RankBar } from "@/components/charts/rank-bar";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { Money } from "@/components/money/money";
 import { CLAMP_TITLE } from "@/components/ui/clamp";
@@ -90,7 +91,6 @@ function RankRow({
   linkHint: string;
   muted?: boolean;
 }) {
-  const width = max > 0 ? Math.max(1.5, (item.cents / max) * 100) : 0;
   const body = (
     <>
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -123,15 +123,7 @@ function RankRow({
         />
       </span>
       <span className="flex items-center gap-2.5 pl-9.5">
-        <span aria-hidden="true" className="h-2 flex-1">
-          <span
-            className={cn(
-              "block h-full rounded-r-[4px]",
-              muted ? "bg-border-strong/40" : "bg-primary",
-            )}
-            style={{ width: `${width}%` }}
-          />
-        </span>
+        <RankBar value={item.cents} max={max} muted={muted} />
         <span className="w-12 text-right text-caption font-semibold text-fg-3 tabular-nums">
           {formatPercent(item.share)}
         </span>

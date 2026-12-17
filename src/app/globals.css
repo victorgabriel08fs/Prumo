@@ -519,6 +519,10 @@
     animation: ring-draw 600ms var(--ease-enter) both;
   }
 
+  .donut-arc {
+    animation: donut-draw 600ms var(--ease-enter) both;
+  }
+
   /* §5.14 Sheet: slides up on phones, scales in as a dialog from md. */
   [data-slot="sheet-overlay"][data-state="open"] {
     animation: fade-in var(--dur-3) var(--ease-standard);
@@ -670,7 +674,8 @@
     }
 
     .meter-grow,
-    .ring-arc {
+    .ring-arc,
+    .donut-arc {
       animation: none;
     }
 
@@ -748,6 +753,12 @@ input:-webkit-autofill[aria-invalid="true"]:focus-visible {
 @keyframes ring-draw {
   from {
     stroke-dashoffset: var(--ring-length);
+  }
+}
+
+@keyframes donut-draw {
+  from {
+    stroke-dasharray: 0 100;
   }
 }
 
