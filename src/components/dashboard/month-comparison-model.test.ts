@@ -3,6 +3,7 @@ import { compareAmounts } from "@/lib/finance";
 import {
   categoryDirectionHint,
   categoryPercentLabel,
+  comparisonBarsSummary,
   comparisonCaption,
   previousLine,
   totalChangeParts,
@@ -109,6 +110,49 @@ describe("category labels", () => {
     );
     expect(categoryDirectionHint(compareAmounts(1, 2), "outubro")).toBe(
       " a menos que em outubro",
+    );
+  });
+});
+
+describe("comparisonBarsSummary", () => {
+  const total = compareAmounts(154_000, 131_000);
+  const clean = (text: string) => text.replaceAll("\u00a0", " ");
+
+  it("says up to today, with the previous month's cut date", () => {
+    expect(
+      clean(
+        comparisonBarsSummary(
+          { complete: false, previous, total },
+          "novembro",
+          "outubro",
+        ),
+      ),
+    ).toBe(
+      "Despesas de novembro até hoje: R$ 1.540; outubro até 14/out: R$ 1.310.",
+    );
+  });
+
+  it("says whole months when the month is over", () => {
+    expect(
+      clean(
+        comparisonBarsSummary(
+          { complete: true, previous, total },
+          "novembro",
+          "outubro",
+        ),
+      ),
+    ).toBe("Despesas de novembro: R$ 1.540; outubro: R$ 1.310.");
+  });
+
+  it("hides both amounts in privacy mode", () => {
+    const text = comparisonBarsSummary(
+      { complete: true, previous, total },
+      "novembro",
+      "outubro",
+      { hideValues: true },
+    );
+    expect(text).toBe(
+      "Despesas de novembro: valor oculto; outubro: valor oculto.",
     );
   });
 });
