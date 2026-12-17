@@ -49,8 +49,8 @@ export const FILL_UP_FUTURE = "A data não pode ser depois de hoje.";
 export const FILL_UP_DUPLICATE = "Já há um abastecimento com esse odômetro.";
 export const RANGE_READING_NOT_FOUND = "Leitura";
 export const RANGE_READING_DUPLICATE = "Já há uma leitura com esse odômetro.";
-/** How many saved readings the vehicle's screen lists. */
-export const RANGE_READINGS_SHOWN = 5;
+/** How many saved readings the vehicle's screen loads (the precision chart). */
+export const RANGE_READINGS_LOADED = 24;
 export const FILL_UP_TRANSACTION_TAKEN =
   "Este lançamento já está ligado a outro abastecimento.";
 /** Prefix of the description of an expense launched with a fill-up. */
@@ -234,7 +234,7 @@ export async function getVehicleDetail(
       ),
     )
     .orderBy(desc(rangeReadings.odometerKm))
-    .limit(RANGE_READINGS_SHOWN);
+    .limit(RANGE_READINGS_LOADED);
   return {
     ...vehicle,
     rangeReadings: readings.map((row) => ({

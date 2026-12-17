@@ -735,14 +735,14 @@ describe("range readings", () => {
 
   it("limits the list to the latest ones", async () => {
     const v = await newVehicle();
-    for (let i = 0; i < d.vehicles.RANGE_READINGS_SHOWN + 2; i++) {
+    for (let i = 0; i < d.vehicles.RANGE_READINGS_LOADED + 2; i++) {
       await d.vehicles.createRangeReading(
         ana,
         reading(v.id, { odometerKm: 10_300 + i * 10 }),
       );
     }
     const detail = await d.vehicles.getVehicleDetail(ana, v.id);
-    expect(detail.rangeReadings).toHaveLength(d.vehicles.RANGE_READINGS_SHOWN);
+    expect(detail.rangeReadings).toHaveLength(d.vehicles.RANGE_READINGS_LOADED);
   });
 
   it("replays by id without a duplicate", async () => {
