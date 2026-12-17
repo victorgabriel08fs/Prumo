@@ -303,7 +303,7 @@ function StatementSkeleton() {
         <Skeleton className="h-9 w-18 shrink-0 rounded-full" />
         <Skeleton className="h-9 w-26 shrink-0 rounded-full" />
       </div>
-      <Skeleton className="h-19 w-full rounded-card" />
+      <Skeleton className="h-46 w-full rounded-card min-[26rem]:h-41" />
       <div className="flex flex-col gap-0">
         <Skeleton className="my-3 h-4 w-36 rounded-badge" />
         <Skeleton className="h-48 w-full rounded-card" />

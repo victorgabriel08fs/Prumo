@@ -9,6 +9,7 @@ import { PatternsCard } from "@/components/assistant/patterns-card";
 import { WeeklyReviewCard } from "@/components/assistant/weekly-review-card";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { pickHabitMoodHighlight } from "@/lib/habits/mood-cross";
+import { moodDaySeries } from "@/lib/mood/series";
 import { weekMood } from "@/lib/weekly-review/mood";
 import { currentWeekStart, weekRange } from "@/lib/weekly-review/week";
 import { requireAssistant } from "@/server/assistant-gate";
@@ -114,6 +115,7 @@ async function Assistant() {
           focus={weekFocus.current}
           nextFocus={weekFocus.next}
           glance={glance}
+          moodSeries={moodDaySeries(moods, ctx.todayIso)}
         />
         <MoodTodayCard
           day={ctx.todayIso}
@@ -164,7 +166,7 @@ function AssistantSkeleton() {
   return (
     <LoadingRegion className="flex flex-col gap-7">
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Skeleton className="h-28 rounded-card lg:col-span-2" />
+        <Skeleton className="h-78 rounded-card lg:col-span-2" />
         <Skeleton className="h-62 rounded-card" />
         <Skeleton className="h-48 rounded-card" />
         <Skeleton className="h-56 rounded-card" />

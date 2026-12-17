@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { SectionHeader } from "@/components/app/section-header";
+import { ImpulseDaypartsCard } from "@/components/assistant/impulse-dayparts-card";
 import { ImpulsePatternsCard } from "@/components/assistant/impulse-patterns-card";
 import { ImpulseRecentList } from "@/components/assistant/impulse-recent-list";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
@@ -49,6 +50,9 @@ async function Impulse() {
         patterns={overview.patterns}
         limitCents={overview.limitCents}
       />
+      {overview.enough ? (
+        <ImpulseDaypartsCard dayparts={overview.dayparts} />
+      ) : null}
       <section aria-labelledby="gatilhos-dias" className="mt-3">
         <SectionHeader
           id="gatilhos-dias"
@@ -80,7 +84,8 @@ function ImpulseSkeleton() {
       </div>
       <Skeleton className="h-10 rounded-chip" />
       <Skeleton className="h-56 rounded-card" />
-      <Skeleton className="h-90 rounded-2xl" />
+      <Skeleton className="h-96 rounded-card" />
+      <Skeleton className="h-86 rounded-2xl" />
     </LoadingRegion>
   );
 }

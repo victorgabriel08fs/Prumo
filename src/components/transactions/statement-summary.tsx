@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { CompareBars } from "@/components/charts/compare-bars";
 import { Money } from "@/components/money/money";
+import { flowBarsSummary } from "./statement-bars-model";
 import type { StatementSummary } from "./statement-data";
 
 type StatementSummaryCardProps = {
@@ -87,6 +89,29 @@ export function StatementSummaryCard({
           />
         </Stat>
       </dl>
+      {pending || (income === 0 && expense === 0) ? null : (
+        <CompareBars
+          className="mt-3 w-full"
+          rows={[
+            {
+              key: "income",
+              label: "Entradas",
+              bars: [{ key: "income", value: income, color: "var(--chart-3)" }],
+            },
+            {
+              key: "expense",
+              label: "Saídas",
+              bars: [
+                { key: "expense", value: expense, color: "var(--chart-2)" },
+              ],
+            },
+          ]}
+          summary={flowBarsSummary(income, expense, monthName)}
+          hiddenSummary={flowBarsSummary(income, expense, monthName, {
+            hideValues: true,
+          })}
+        />
+      )}
       {showScheduled ? (
         <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 border-t border-border pt-2.5 text-caption text-fg-3">
           <span className="font-semibold">Agendados:</span>

@@ -3,9 +3,11 @@
 import { ChevronRight } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
 import Link from "next/link";
+import { LineChart } from "@/components/charts/line-chart";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatMoodAverage } from "@/lib/mood/levels";
+import { MOOD_LINE_MIN_DAYS, moodLineSummary } from "@/lib/mood/series";
 import {
   currentWeekStart,
   shiftWeek,
@@ -49,6 +51,7 @@ export function WeeklyReviewCard({
   focus,
   nextFocus,
   glance,
+  moodSeries,
 }: {
   today: string;
   focus: string | null;
@@ -58,6 +61,8 @@ export function WeeklyReviewCard({
     habitsTarget: number;
     moodAverage: number | null;
   };
+  /** The mood of each of the last 14 days, oldest first (`moodDaySeries`). */
+  moodSeries: (number | null)[];
 }) {
   const reduce = useReducedMotion() === true;
   const state = weeklyCardState({
@@ -66,6 +71,7 @@ export function WeeklyReviewCard({
     hasNextFocus: nextFocus !== null,
   });
   const line = weekGlanceLabel(glance);
+  const moodDays = moodSeries.filter((level) => level !== null).length;
   const lastWeek = shiftWeek(currentWeekStart(today), -1);
   const rise = {
     initial: { opacity: 0, y: INSIGHT_RISE_PX },
@@ -150,6 +156,25 @@ export function WeeklyReviewCard({
             <Link href="/assistente/semana#foco-da-semana">Escolher foco</Link>
           </Button>
         </m.div>
+      ) : null}
+      {moodDays >= MOOD_LINE_MIN_DAYS ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-callout font-semibold text-fg-2">
+            Humor nos últimos 14 dias
+          </h3>
+          <LineChart
+            values={moodSeries}
+            ticks={{ min: 1, max: 5, step: 2, values: [1, 3, 5] }}
+            formatTick={(value) => String(value)}
+            labels={[]}
+            xLabels={[
+              { position: 0, label: "há 14 dias" },
+              { position: 1, label: "hoje" },
+            ]}
+            summary={moodLineSummary(moodSeries)}
+            plotClassName="h-16"
+          />
+        </div>
       ) : null}
       {line ? <p className="text-caption text-fg-2">{line}</p> : null}
     </Card>
