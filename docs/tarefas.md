@@ -258,7 +258,7 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 
 Registradas para decidir depois; ainda sem plano nem prioridade.
 
-- [ ] **Veículos: custos além do combustível** (pedido do dono em 06/12/2026; a parte do combustível foi entregue na versão 0.30.0, ver "Entregue"): manutenção, seguro, IPVA, estacionamento etc., por mês e por quilômetro, a partir de lançamentos ligados ao veículo. Também ficam para decidir: GNV e elétrico, arquivar um veículo, gráficos de consumo e de gasto, mostrar o vínculo no detalhe do lançamento do Extrato, bloco no Início e lembretes (revisão, IPVA).
+- [ ] **Veículos: custos além do combustível** (pedido do dono em 06/12/2026; a parte do combustível foi entregue na versão 0.30.0, ver "Entregue"): manutenção, seguro, IPVA, estacionamento etc., por mês e por quilômetro, a partir de lançamentos ligados ao veículo. Também ficam para decidir: GNV e elétrico, arquivar um veículo, gráficos de consumo (o de gasto por mês foi entregue na 0.35.0), mostrar o vínculo no detalhe do lançamento do Extrato, bloco no Início e lembretes (revisão, IPVA).
 
 ### Módulo de acompanhamento de preços de produtos desejados (tarefa futura, não iniciada)
 
@@ -270,6 +270,13 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 - Riscos: (1) mais um cron para consultar os preços; o plano Hobby da Vercel já está com 7 crons no `vercel.json`, no limite que a Vercel aceitou, então talvez seja preciso juntar a consulta num cron existente; (2) ler preço de outras lojas por scraping fere termos de uso e quebra com facilidade, então só fontes com API oficial ou preço manual; (3) o preço de um link é dado público, mas a lista de desejos é da pessoa: isolar por conta como o resto.
 
 ## Entregue
+
+### Gráficos nos resumos (versão 0.35.0) — 17/12/2026
+
+- [x] Toda tela de resumo ganhou ao menos um gráfico (doc 02 §9.1, §9.6): rosca de até 6 fatias com legenda de valor e % e "Ver como tabela" (`DonutChart`, `DonutBreakdown`, `foldSlices`), barras de comparação (`CompareBars`) e a barra ranqueada extraída (`RankBar`). Sem schema, migração, `'use cache'`, variável de ambiente nem CSP novos, e sem flag nem novidade.
+- [x] Fechamento: rosca "Para onde foi o dinheiro". Início e Fechamento: barras no "Comparado ao mês passado". Contas: rosca dos ativos por grupo e, no detalhe, "Saldo nos últimos 6 meses" (`accountBalanceSeries`). Cartão: colunas "Faturas" (a coluna só seleciona; as abas navegam). Relatórios › Etiquetas: barra por linha e, no detalhe, rosca "Por categoria" (`tagDetail.categories`). Veículo: colunas "Gasto por mês" no lugar da lista. Extrato: barras de Entradas e Saídas. Assistente: "Quando acontecem os gastos pequenos" em Gatilhos e "Humor nos últimos 14 dias" na revisão da semana.
+- [x] Fora do pedido, de propósito: Admin, Ajustes, Importar, o bloco "Receitas e despesas" do Início e as barras ranqueadas de "Para onde foi o dinheiro" (Início, Categorias, Visão geral) ficam como estavam.
+- [x] Testes: unidade (`slices`, `donut-model`, `charts`, `privacy-charts`, modelos de cada tela, `impulse-patterns` com fast-check, `moodDaySeries`), integração no PGlite (`accountBalanceSeries`, `tagDetail.categories`) e e2e com axe nos dois temas a 360 px (`e2e/graficos-resumos.spec.ts`, `fechamento`, `inicio-personalizavel`, `skeleton-200`).
 
 ### Precisão do computador de bordo (versão 0.34.0) — 16/12/2026
 
