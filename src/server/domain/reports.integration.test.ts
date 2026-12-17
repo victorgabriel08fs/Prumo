@@ -460,3 +460,92 @@ describe("dailySpending (Calendário)", () => {
     ]);
   });
 });
+
+describe("accountBalanceSeries (saldo da conta)", () => {
+  let accountId: string;
+  let emptyId: string;
+  let otherId: string;
+
+  beforeAll(async () => {
+    const t = d.transactions;
+    accountId = await d.accounts.createAccount("owner", {
+      name: "Conta do saldo",
+      type: "checking",
+      initialBalanceCents: 10_000,
+    });
+    emptyId = await d.accounts.createAccount("owner", {
+      name: "Conta sem lançamentos",
+      type: "checking",
+      initialBalanceCents: 5_000,
+    });
+    otherId = await d.accounts.createAccount("other", {
+      name: "Conta da Bia",
+      type: "checking",
+      initialBalanceCents: 0,
+    });
+    const entry = (
+      kind: "income" | "expense",
+      amountCents: number,
+      occurredOn: string,
+      extra: { paid?: boolean } = {},
+    ) =>
+      t.createTransaction(ctx, {
+        kind,
+        amountCents,
+        accountId,
+        categoryId: kind === "income" ? ids.salary : ids.groceries,
+        description: "Teste",
+        occurredOn,
+        ...extra,
+      });
+    // The first entry is in July: earlier months have no point.
+    await entry("income", 100_000, "2026-07-10");
+    await entry("expense", 30_000, "2026-08-02");
+    await entry("expense", 20_000, "2026-09-30");
+    await entry("income", 5_000, "2026-10-14");
+    // Pending: out of the balance.
+    await entry("expense", 99_000, "2026-10-12", { paid: false });
+    // Deleted: out as well.
+    const { ids: deleted } = await entry("expense", 77_000, "2026-09-10");
+    await t.deleteTransaction(ctx, deleted[0] as string);
+  });
+
+  const series = (id: string, month: string, count?: number) =>
+    d.reports.accountBalanceSeries(
+      ctx,
+      { id, initialBalanceCents: id === accountId ? 10_000 : 5_000 },
+      d.context.resolvePeriod(ctx, month),
+      count,
+    );
+
+  it("accumulates the starting balance and the paid entries by month end", async () => {
+    const points = await series(accountId, "2026-10");
+    expect(points).toEqual([
+      { month: "2026-07", cents: 110_000 },
+      { month: "2026-08", cents: 80_000 },
+      { month: "2026-09", cents: 60_000 },
+      { month: "2026-10", cents: 65_000 },
+    ]);
+  });
+
+  it("carries what happened before the window into its first point", async () => {
+    const points = await series(accountId, "2026-10", 2);
+    expect(points).toEqual([
+      { month: "2026-09", cents: 60_000 },
+      { month: "2026-10", cents: 65_000 },
+    ]);
+  });
+
+  it("stops at the month asked for", async () => {
+    const points = await series(accountId, "2026-08");
+    expect(points.at(-1)).toEqual({ month: "2026-08", cents: 80_000 });
+  });
+
+  it("is empty without entries", async () => {
+    expect(await series(emptyId, "2026-10")).toEqual([]);
+  });
+
+  it("does not read another account's entries", async () => {
+    expect(await series(otherId, "2026-10")).toEqual([]);
+  });
+});

@@ -7,6 +7,7 @@ import {
   AccountActions,
   SavingsBoxActions,
 } from "@/components/accounts/account-actions";
+import { AccountBalanceCard } from "@/components/accounts/account-balance-card";
 import {
   type AccountSnapshot,
   accountTypeLabel,
@@ -32,6 +33,7 @@ import { periodLabel } from "@/lib/format/date";
 import { requireUser } from "@/server/dal";
 import { type AccountListItem, listAccounts } from "@/server/domain/accounts";
 import { getUserContext, resolvePeriod } from "@/server/domain/context";
+import { accountBalanceSeries } from "@/server/domain/reports";
 import { listTransactions } from "@/server/domain/transactions";
 
 export const metadata: Metadata = { title: "Conta" };
@@ -95,12 +97,22 @@ async function AccountDetail({
     ctx,
     typeof query.mes === "string" ? query.mes : null,
   );
-  const currentMonth = resolvePeriod(ctx, null).month;
-  const { items, hasMore } = await listTransactions(ctx, {
-    start: range.start,
-    end: range.end,
-    accountId: account.id,
-  });
+  const currentPeriod = resolvePeriod(ctx, null);
+  const currentMonth = currentPeriod.month;
+  // The balance chart ends at the month on screen, or today's month if the
+  // screen is on a future one.
+  const [{ items, hasMore }, balancePoints] = await Promise.all([
+    listTransactions(ctx, {
+      start: range.start,
+      end: range.end,
+      accountId: account.id,
+    }),
+    accountBalanceSeries(
+      ctx,
+      account,
+      range.month > currentMonth ? currentPeriod : range,
+    ),
+  ]);
   const month = monthName(range.month);
   const extratoHref = `/extrato?conta=${account.id}${
     range.isCurrent ? "" : `&mes=${range.month}`
@@ -138,6 +150,14 @@ async function AccountDetail({
           <AccountActions account={snapshot} />
         </>
       )}
+
+      {balancePoints.length >= 2 ? (
+        <AccountBalanceCard
+          points={balancePoints}
+          currentMonth={currentMonth}
+          currentMonthName={monthName(currentMonth)}
+        />
+      ) : null}
 
       <section aria-labelledby="lancamentos-da-conta" className="mt-1">
         <SectionHeader
@@ -267,6 +287,7 @@ function AccountSkeleton() {
         <Skeleton className="h-19 rounded-card" />
         <Skeleton className="h-19 rounded-card" />
       </div>
+      <Skeleton className="h-86 rounded-card" />
       <div className="flex flex-col gap-3">
         <Skeleton className="h-4 w-40 rounded-chip" />
         <Skeleton className="mx-auto h-11 w-64 rounded-full" />
