@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { DonutBreakdown } from "./donut-breakdown";
 import { niceTicks } from "./scale";
 import { SeriesChart } from "./series-chart";
+import { foldSlices } from "./slices";
 
 // Privacy mode on, as after the store rehydrates on a device that hid the
 // values (the server always renders it off).
@@ -36,5 +38,35 @@ describe("SeriesChart in privacy mode", () => {
     expect(html).toContain(
       '<span data-privacy-mask="">Saldo de valor oculto hoje</span>',
     );
+  });
+});
+
+describe("DonutBreakdown in privacy mode", () => {
+  it("masks the amounts in the legend and keeps the shares", () => {
+    const slices = foldSlices(
+      [
+        { key: "a", label: "Moradia", value: 120_000 },
+        { key: "b", label: "Mercado", value: 80_000 },
+      ],
+      (n) => `Outras ${n}`,
+    );
+    const html = renderToStaticMarkup(
+      <DonutBreakdown
+        slices={slices}
+        totalCents={200_000}
+        centerLabel="Despesas"
+        summary="Despesas: R$ 2.000 no total."
+        hiddenSummary="Despesas: valor oculto no total."
+        tableCaption="Despesas por categoria"
+        nameHeader="Categoria"
+      />,
+    );
+    // Every amount sits in a <Money> pair (value + mask): 2 slices + center.
+    expect(html.match(/data-privacy-mask=""/g)?.length).toBeGreaterThanOrEqual(
+      4,
+    );
+    expect(html).toContain("60,0%");
+    expect(html).toContain("40,0%");
+    expect(html).toContain("Despesas: valor oculto no total.");
   });
 });

@@ -6,6 +6,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
+import { CompareBars } from "@/components/charts/compare-bars";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { Money } from "@/components/money/money";
 import { QuickAddButton } from "@/components/quick-add/quick-add-trigger";
@@ -22,6 +23,7 @@ import { BlockLink } from "./block-link";
 import {
   categoryDirectionHint,
   categoryPercentLabel,
+  comparisonBarsSummary,
   comparisonCaption,
   previousLine,
   totalChangeParts,
@@ -92,6 +94,46 @@ export function MonthComparisonBlock({
               />
             </p>
           ) : null}
+          {noBaseline ? null : (
+            <CompareBars
+              className="w-full"
+              rows={[
+                {
+                  key: "current",
+                  label: monthName,
+                  bars: [
+                    {
+                      key: "current",
+                      value: total.currentCents,
+                      color: "var(--chart-2)",
+                    },
+                  ],
+                },
+                {
+                  key: "previous",
+                  label: previousMonthName,
+                  bars: [
+                    {
+                      key: "previous",
+                      value: total.baselineCents,
+                      color: "var(--border-strong)",
+                    },
+                  ],
+                },
+              ]}
+              summary={comparisonBarsSummary(
+                comparison,
+                monthName,
+                previousMonthName,
+              )}
+              hiddenSummary={comparisonBarsSummary(
+                comparison,
+                monthName,
+                previousMonthName,
+                { hideValues: true },
+              )}
+            />
+          )}
         </div>
 
         {noBaseline ? null : (

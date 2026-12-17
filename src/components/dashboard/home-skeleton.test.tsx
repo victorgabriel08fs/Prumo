@@ -157,7 +157,7 @@ describe("HomeBlockSkeleton", () => {
       ["installments-ending", "h-89 rounded-card"],
       [
         "month-comparison",
-        "h-141 rounded-card @min-[19rem]:h-125 @min-[21.75rem]:h-116 @min-[35rem]:h-99.5",
+        "h-151.5 rounded-card @min-[20rem]:h-142.5 @min-[21.75rem]:h-129 @min-[35rem]:h-112.5",
       ],
       [
         "subscriptions",

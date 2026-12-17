@@ -14,6 +14,7 @@ import {
   transactionTags,
 } from "@/server/db/schema";
 import type { UserContext } from "./context";
+import { categoryRootId, kindSum, rootCategory } from "./reports";
 import type { TagItem } from "./tags";
 
 const parentCategory = alias(categories, "parent_category");
@@ -104,6 +105,11 @@ export type TagDetail = {
   expenseCents: number;
   incomeCents: number;
   count: number;
+  /**
+   * Expenses of the tag by main category (a subcategory adds up into its
+   * parent), largest first; "Sem categoria" has a null id.
+   */
+  categories: { categoryId: string | null; name: string; cents: number }[];
   /** Newest first. */
   items: TagDetailItem[];
   hasMore: boolean;
@@ -132,7 +138,8 @@ export async function tagDetail(
     reportFilters(userId, start, end),
     eq(transactionTags.tagId, tagId),
   );
-  const [[totals], rows] = await Promise.all([
+  const spent = kindSum("expense");
+  const [[totals], rows, categoryRows] = await Promise.all([
     db
       .select({
         expenseCents: expenseSum,
@@ -171,6 +178,23 @@ export async function tagDetail(
       .where(filters)
       .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
       .limit(limit + 1),
+    db
+      .select({
+        categoryId: rootCategory.id,
+        name: rootCategory.name,
+        cents: spent,
+      })
+      .from(transactionTags)
+      .innerJoin(
+        transactions,
+        eq(transactions.id, transactionTags.transactionId),
+      )
+      .innerJoin(tags, eq(tags.id, transactionTags.tagId))
+      .leftJoin(categories, eq(categories.id, transactions.categoryId))
+      .leftJoin(rootCategory, eq(rootCategory.id, categoryRootId))
+      .where(and(filters, eq(transactions.kind, "expense")))
+      .groupBy(rootCategory.id, rootCategory.name)
+      .orderBy(desc(spent)),
   ]);
 
   return {
@@ -180,6 +204,13 @@ export async function tagDetail(
     expenseCents: totals?.expenseCents ?? 0,
     incomeCents: totals?.incomeCents ?? 0,
     count: totals?.count ?? 0,
+    categories: categoryRows
+      .filter((row) => row.cents > 0)
+      .map((row) => ({
+        categoryId: row.categoryId,
+        name: row.name ?? "Sem categoria",
+        cents: row.cents,
+      })),
     items: rows.slice(0, limit).map((row) => ({
       id: row.id,
       occurredOn: row.occurredOn,

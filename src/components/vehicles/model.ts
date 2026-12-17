@@ -1,3 +1,5 @@
+import { type SpokenOptions, spokenMoney } from "@/components/charts/format";
+import { addMonths, isoMonth, parseMonth } from "@/lib/finance/dates";
 import {
   averageKmPerLiter,
   averagePricePerLiterMillis,
@@ -68,11 +70,17 @@ export type FillUpItem = FillUpPoint & {
   transaction: { id: string; accountName: string } | null;
 };
 
-export type MonthItem = {
+/** One month of "Gasto por mês": zeros when there was no fill-up. */
+export type MonthPoint = {
+  /** `YYYY-MM`. */
   month: string;
-  label: string;
-  detail: string;
+  /** "dez": under the column. */
+  abbrev: string;
   totalCents: number;
+  count: number;
+  litersMl: number;
+  /** The month still running ("até hoje"). */
+  partial: boolean;
 };
 
 export type RangeView =
@@ -95,8 +103,8 @@ export type VehicleView = {
   monthSpendCents: number;
   averagePriceMillis: number | null;
   range: RangeView;
-  /** Last 6 months with fill-ups, newest first. */
-  months: MonthItem[];
+  /** The last 6 contiguous months up to the current one, oldest first. */
+  monthSeries: MonthPoint[];
   /** Newest first, grouped by the screen by day. */
   items: FillUpItem[];
   /** The latest price paid per fuel (calculators). */
@@ -124,6 +132,51 @@ export function formatPrecision(precision: number): string {
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * The 6 months ending in `current` (`YYYY-MM`), oldest first, with zeros
+ * where there was no fill-up.
+ */
+export function monthSeries(
+  spend: readonly {
+    month: string;
+    totalCents: number;
+    litersMl: number;
+    count: number;
+  }[],
+  current: string,
+): MonthPoint[] {
+  const byMonth = new Map(spend.map((entry) => [entry.month, entry]));
+  return Array.from({ length: 6 }, (_, index) => {
+    const month = isoMonth(addMonths(parseMonth(current), index - 5));
+    const entry = byMonth.get(month);
+    return {
+      month,
+      abbrev: monthNameLabel(month).slice(0, 3),
+      totalCents: entry?.totalCents ?? 0,
+      count: entry?.count ?? 0,
+      litersMl: entry?.litersMl ?? 0,
+      partial: month === current,
+    };
+  });
+}
+
+/** "dezembro de 2026 · 3 abastecimentos · 112,40 l · R$ 420,00" pieces. */
+export function monthSpendLine(point: MonthPoint): string {
+  const name = monthLabel(point.month);
+  if (point.count === 0) return `${name} · nenhum abastecimento`;
+  return `${name} · ${plural(point.count, "abastecimento", "abastecimentos")} · ${formatLiters(point.litersMl)}`;
+}
+
+/** What a screen reader hears for a column: "dezembro de 2026: R$ 420,00 em 3 abastecimentos". */
+export function monthSpendSpoken(
+  point: MonthPoint,
+  { hideValues = false }: SpokenOptions = {},
+): string {
+  const name = monthLabel(point.month);
+  if (point.count === 0) return `${name}: nenhum abastecimento`;
+  return `${name}: ${spokenMoney(point.totalCents, { hideValues })} em ${plural(point.count, "abastecimento", "abastecimentos")}`;
 }
 
 export function buildVehicleView(
@@ -181,15 +234,7 @@ export function buildVehicleView(
       spend.find((entry) => entry.month === month)?.totalCents ?? 0,
     averagePriceMillis: averagePricePerLiterMillis(points),
     range,
-    months: spend
-      .slice(-6)
-      .reverse()
-      .map((entry) => ({
-        month: entry.month,
-        label: monthLabel(entry.month),
-        detail: `${plural(entry.count, "abastecimento", "abastecimentos")} · ${formatLiters(entry.litersMl)}`,
-        totalCents: entry.totalCents,
-      })),
+    monthSeries: monthSeries(spend, month),
     items: [...points].reverse().map((point) => ({
       ...point,
       closesKmPerLiter: closing.get(point.id) ?? null,

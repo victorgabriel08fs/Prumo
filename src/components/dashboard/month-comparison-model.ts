@@ -1,3 +1,4 @@
+import { spokenMoney } from "@/components/charts/format";
 import type { Change } from "@/lib/finance";
 import { periodLabel, shortDateLabel } from "@/lib/format/date";
 import { formatPercent } from "@/lib/format/number";
@@ -93,4 +94,22 @@ export function categoryDirectionHint(
 
 function directionWords(direction: "up" | "down") {
   return direction === "up" ? "a mais" : "a menos";
+}
+
+/**
+ * What the two bars say: "Despesas de novembro até hoje: R$ 1.540; outubro
+ * até 14/out: R$ 1.310." In privacy mode both amounts read "valor oculto".
+ */
+export function comparisonBarsSummary(
+  comparison: Pick<MonthComparison, "complete" | "previous" | "total">,
+  monthName: string,
+  previousMonthName: string,
+  { hideValues = false }: { hideValues?: boolean } = {},
+): string {
+  const { total, complete, previous } = comparison;
+  const current = spokenMoney(total.currentCents, { hideValues });
+  const baseline = spokenMoney(total.baselineCents, { hideValues });
+  return complete
+    ? `Despesas de ${monthName}: ${current}; ${previousMonthName}: ${baseline}.`
+    : `Despesas de ${monthName} até hoje: ${current}; ${previousMonthName} até ${shortDateLabel(previous.end)}: ${baseline}.`;
 }

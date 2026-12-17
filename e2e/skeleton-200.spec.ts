@@ -17,6 +17,8 @@ const PAGES = [
   "/planejar/orcamentos",
   "/contas",
   "/relatorios/fluxo",
+  "/relatorios/fechamento",
+  "/relatorios/etiquetas",
 ] as const;
 
 declare global {

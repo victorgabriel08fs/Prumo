@@ -299,6 +299,56 @@ export async function netWorthSeries(
   });
 }
 
+/**
+ * Balance of one account at the end of each of the `count` periods ending
+ * with `current`: the starting balance plus the paid entries up to the end of
+ * the period. Periods before the account's first entry are left out (no
+ * entry at all: an empty series), as a flat line before it says nothing.
+ * The account is the caller's own (already looked up in their accounts).
+ */
+export async function accountBalanceSeries(
+  ctx: UserContext,
+  account: { id: string; initialBalanceCents: number },
+  current: PeriodRange,
+  count = 6,
+): Promise<NetWorthPoint[]> {
+  const periods = trailingPeriods(current, count);
+  const bucket = periodMonthBucket(ctx);
+  const rows = await db
+    .select({
+      month: bucket,
+      total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, ctx.userId),
+        eq(transactions.accountId, account.id),
+        isNull(transactions.deletedAt),
+        eq(transactions.status, "paid"),
+      ),
+    )
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
+  const first = rows[0]?.month;
+  if (!first) return [];
+  const byMonth = new Map(rows.map((row) => [row.month, row.total]));
+  // Everything before the window counts towards the first point.
+  const firstPeriod = periods[0]?.month;
+  let running =
+    account.initialBalanceCents +
+    rows
+      .filter((row) => firstPeriod !== undefined && row.month < firstPeriod)
+      .reduce((sum, row) => sum + row.total, 0);
+  const points = periods.map((period) => {
+    running += byMonth.get(period.month) ?? 0;
+    return { month: period.month, cents: running };
+  });
+  return points.filter((point) => point.month >= first);
+}
+
 export type NetWorthBreakdownPoint = {
   month: string;
   /** Assets − liabilities: the same value as `netWorthSeries`. */

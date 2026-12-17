@@ -335,6 +335,50 @@ export function smallExpensesSummary(
   };
 }
 
+export type Daypart = "dawn" | "morning" | "afternoon" | "evening";
+
+/** Madrugada 0–5, Manhã 6–11, Tarde 12–17, Noite 18–23, in this order. */
+export const DAYPARTS: readonly Daypart[] = [
+  "dawn",
+  "morning",
+  "afternoon",
+  "evening",
+];
+
+/** The band of a local hour (0–23). */
+export function daypartOf(hour: number): Daypart {
+  assertInteger(hour, "hour", 0, 23);
+  if (hour < 6) return "dawn";
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
+}
+
+/**
+ * Small expenses (up to `limitCents`) by band of the day, in the order of
+ * DAYPARTS (always four entries). Only the ones with a reliable time count
+ * (entered on the day and not in a batch, like `late`); `excluded` (marked
+ * "Não foi") count in nothing, but still tell a batch from a lone entry.
+ */
+export function smallExpensesByDaypart(
+  expenses: readonly ImpulseExpense[],
+  limitCents: number,
+  excluded: ReadonlySet<string> = new Set(),
+): { daypart: Daypart; count: number }[] {
+  const flags = classifyExpenses(expenses, limitCents);
+  const counts = new Map<Daypart, number>(DAYPARTS.map((part) => [part, 0]));
+  for (const expense of expenses) {
+    const flag = flags.get(expense.id);
+    if (!flag?.small || !flag.timed || excluded.has(expense.id)) continue;
+    const part = daypartOf(expense.localHour as number);
+    counts.set(part, (counts.get(part) ?? 0) + 1);
+  }
+  return DAYPARTS.map((daypart) => ({
+    daypart,
+    count: counts.get(daypart) ?? 0,
+  }));
+}
+
 function mean(values: readonly number[]): number {
   if (values.length === 0) return 0;
   let total = 0;

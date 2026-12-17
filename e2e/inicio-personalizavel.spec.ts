@@ -774,6 +774,26 @@ test("mostra Comparado ao mês passado pela folha, com o relatório, e esconde d
     await hide.click();
     await expect(hide).toHaveAttribute("aria-pressed", "false");
 
+    // The two bars (this month against last), read as one image; the amounts
+    // are masked in the spoken summary too. Only with a past month to compare.
+    const bars = block.locator('[role="img"][aria-labelledby]');
+    if ((await bars.count()) > 0) {
+      await expect(bars).toHaveAccessibleName(/^Despesas de .*R\$/);
+      await hide.click();
+      await expect(bars).toHaveAccessibleName(/valor oculto/);
+      await expect(bars).not.toHaveAccessibleName(/R\$/);
+      await hide.click();
+      await expect(hide).toHaveAttribute("aria-pressed", "false");
+    }
+    for (const theme of ["Claro", "Escuro"] as const) {
+      await chooseTheme(page, theme);
+      await page.goto("/inicio");
+      await expect(blockOf(page, "inicio-comparado-mes")).toBeVisible({
+        timeout: 30_000,
+      });
+      await expectNoA11yViolations(page);
+    }
+
     await block.getByRole("link", { name: "Ver relatório" }).click();
     await expect(page).toHaveURL(/\/relatorios\/categorias\?periodo=1/);
     await page.goto("/inicio");

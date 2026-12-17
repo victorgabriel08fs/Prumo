@@ -19,7 +19,7 @@ import { FillUpList } from "./fill-up-list";
 import { FillUpSheet } from "./fill-up-sheet";
 import { FuelChoiceSheet } from "./fuel-choice-sheet";
 import { buildVehicleView, type FillUpItem } from "./model";
-import { MonthlySpendList } from "./monthly-spend-list";
+import { MonthlySpendCard } from "./monthly-spend-card";
 import { RangeAccuracyCard } from "./range-accuracy-card";
 import { RangeCompareSheet } from "./range-compare-sheet";
 import { TripCalculatorSheet } from "./trip-calculator-sheet";
@@ -163,7 +163,7 @@ export function VehicleDetail({
 
       {empty ? null : (
         <>
-          <MonthlySpendList months={view.months} />
+          <MonthlySpendCard months={view.monthSeries} />
 
           <FillUpList
             items={view.items}

@@ -177,7 +177,7 @@ export const HOME_BLOCKS = {
     errorTitle: "Não deu para carregar a comparação com o mês passado",
     size: "narrow",
     inDefault: false,
-    weight: 480,
+    weight: 570,
     since: "2026-11-14",
   },
   subscriptions: {

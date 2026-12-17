@@ -12,6 +12,7 @@ import {
   SMALL_MAX_CENTS,
   SMALL_MIN_CENTS,
   smallExpenseLimit,
+  smallExpensesByDaypart,
   smallExpensesSummary,
 } from "./impulse-patterns";
 
@@ -426,6 +427,101 @@ describe("smallExpensesSummary", () => {
           );
           expect(result.lateNights).toBeLessThanOrEqual(result.count);
           expect(result.streakDays).toBeLessThanOrEqual(result.count);
+        },
+      ),
+    );
+  });
+});
+
+describe("smallExpensesByDaypart", () => {
+  const counts = (
+    list: ImpulseExpense[],
+    limit = 5000,
+    excluded: ReadonlySet<string> = new Set(),
+  ) =>
+    Object.fromEntries(
+      smallExpensesByDaypart(list, limit, excluded).map((band) => [
+        band.daypart,
+        band.count,
+      ]),
+    );
+
+  it("always lists the four bands in order, with zeros", () => {
+    expect(smallExpensesByDaypart([], 5000)).toEqual([
+      { daypart: "dawn", count: 0 },
+      { daypart: "morning", count: 0 },
+      { daypart: "afternoon", count: 0 },
+      { daypart: "evening", count: 0 },
+    ]);
+  });
+
+  it("puts the edges of each band in the right one", () => {
+    const list = [
+      expense(day(1), "00:00"),
+      expense(day(2), "05:59"),
+      expense(day(3), "06:00"),
+      expense(day(4), "11:59"),
+      expense(day(5), "12:00"),
+      expense(day(6), "17:59"),
+      expense(day(7), "18:00"),
+      expense(day(8), "23:59"),
+    ];
+    expect(counts(list)).toEqual({
+      dawn: 2,
+      morning: 2,
+      afternoon: 2,
+      evening: 2,
+    });
+  });
+
+  it("leaves out big expenses, untimed ones, batches and the marked ones", () => {
+    const small = expense(day(1), "10:00");
+    const big = expense(day(2), "10:00", 90_000);
+    const untimed = expense(day(3), null);
+    const batchA = expense(day(4), "10:00:00");
+    const batchB = expense(day(4), "10:00:30");
+    const marked = expense(day(5), "10:00");
+    const list = [small, big, untimed, batchA, batchB, marked];
+    expect(counts(list, 5000, new Set([marked.id]))).toEqual({
+      dawn: 0,
+      morning: 1,
+      afternoon: 0,
+      evening: 0,
+    });
+  });
+
+  it("adds up to the small expenses with a reliable time", () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            offset: fc.integer({ min: 0, max: 30 }),
+            hour: fc.integer({ min: 0, max: 23 }),
+            cents: fc.integer({ min: 100, max: 20_000 }),
+            timed: fc.boolean(),
+          }),
+          { maxLength: 40 },
+        ),
+        (rows) => {
+          const list = rows.map((r, i) =>
+            expense(
+              day(r.offset),
+              r.timed
+                ? `${String(r.hour).padStart(2, "0")}:${String((i * 7) % 60).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`
+                : null,
+              r.cents,
+            ),
+          );
+          const flags = classifyExpenses(list, 5000);
+          const expected = list.filter((e) => {
+            const flag = flags.get(e.id);
+            return flag?.small && flag.timed;
+          }).length;
+          const bands = smallExpensesByDaypart(list, 5000);
+          expect(bands.reduce((sum, band) => sum + band.count, 0)).toBe(
+            expected,
+          );
+          expect(bands).toHaveLength(4);
         },
       ),
     );

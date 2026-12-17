@@ -12,6 +12,7 @@ import {
   ClosingBudgetsCard,
   ClosingNoBudgetsCard,
 } from "@/components/reports/closing-budgets-card";
+import { ClosingCategoriesCard } from "@/components/reports/closing-categories-card";
 import { firstClosingCopy } from "@/components/reports/closing-model";
 import { ClosingSummaryCard } from "@/components/reports/closing-summary-card";
 import {
@@ -37,6 +38,7 @@ import { requireUser } from "@/server/dal";
 import { getUserContext, periodMonthOf } from "@/server/domain/context";
 import { closingRange, monthClosing } from "@/server/domain/month-closing";
 import { MONTH_COMPARISON_MIN_DIFF_CENTS } from "@/server/domain/month-comparison";
+import { categoryBreakdown } from "@/server/domain/reports";
 import { firstRecordOn } from "@/server/domain/request-reads";
 
 export const metadata: Metadata = { title: "Relatórios · Fechamento" };
@@ -65,9 +67,10 @@ async function Closing({
     parseMonthParam((await searchParams).mes),
   );
   // The closing is read alongside and dropped when there is nothing to show.
-  const [first, closing] = await Promise.all([
+  const [first, closing, categories] = await Promise.all([
     firstRecordOn(ctx),
     monthClosing(ctx, range),
+    categoryBreakdown(ctx, range.start, range.end),
   ]);
 
   // No month has closed with records yet: nothing to switch between.
@@ -164,6 +167,12 @@ async function Closing({
     comparison !== null &&
     (comparison.total.currentCents !== 0 ||
       comparison.total.baselineCents !== 0);
+  const categoriesHref = periodViewHref(
+    "/relatorios/categorias",
+    1,
+    closing.month,
+    closing.currentMonth,
+  );
   const hrefStatement = (item: {
     nextOn: string;
     accountId: string;
@@ -199,6 +208,13 @@ async function Closing({
           recapHref={recapHref(closing.month)}
         />
 
+        <ClosingCategoriesCard
+          monthName={month}
+          items={categories.items}
+          totalCents={categories.totalCents}
+          reportHref={categoriesHref}
+        />
+
         {next && closing.leftCents > 0 ? (
           <SaveLeftoverCard
             monthName={month}
@@ -229,12 +245,7 @@ async function Closing({
             comparison={comparison}
             monthName={monthName(comparison.month)}
             previousMonthName={monthName(comparison.previousMonth)}
-            reportHref={periodViewHref(
-              "/relatorios/categorias",
-              1,
-              closing.month,
-              closing.currentMonth,
-            )}
+            reportHref={categoriesHref}
             hrefFor={(categoryId) =>
               categoryDetailHref(
                 categoryId,
@@ -272,6 +283,9 @@ function ClosingSkeleton() {
       <ReportMonthSwitcherSkeleton />
       <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2">
         <Skeleton className="h-56 rounded-card lg:col-span-2" />
+        <div className="@container">
+          <Skeleton className="h-139 rounded-card @min-[24rem]:h-90.5" />
+        </div>
         <Skeleton className="h-64 rounded-card" />
         <Skeleton className="h-64 rounded-card" />
       </div>

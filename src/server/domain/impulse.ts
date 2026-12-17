@@ -17,6 +17,7 @@ import {
 import {
   addDays,
   classifyExpenses,
+  type Daypart,
   IMPULSE_MIN_EXPENSES,
   type ImpulseExpense,
   type ImpulsePattern,
@@ -27,6 +28,7 @@ import {
   parse,
   type SmallExpensesSummary,
   smallExpenseLimit,
+  smallExpensesByDaypart,
   smallExpensesSummary,
 } from "@/lib/finance";
 import { clockLabel } from "@/lib/format/datetime";
@@ -172,6 +174,8 @@ export type ImpulseRecentItem = {
 };
 
 export type ImpulseOverview = ImpulsePatternsView & {
+  /** Small expenses by band of the day (reliable times only). */
+  dayparts: { daypart: Daypart; count: number }[];
   recent: ImpulseRecentItem[];
 };
 
@@ -278,14 +282,24 @@ export async function impulseOverview(
     })
     .slice(0, IMPULSE_RECENT_MAX);
 
-  return { from, to, ...result, patterns, markedImpulse, recent };
+  const dayparts = smallExpensesByDaypart(
+    expenses,
+    result.limitCents,
+    excluded,
+  );
+
+  return { from, to, ...result, patterns, markedImpulse, dayparts, recent };
 }
 
 /** The patterns only (the Humor tab's card). */
 export async function impulsePatternsOf(
   ctx: UserContext,
 ): Promise<ImpulsePatternsView> {
-  const { recent: _recent, ...view } = await impulseOverview(ctx);
+  const {
+    recent: _recent,
+    dayparts: _dayparts,
+    ...view
+  } = await impulseOverview(ctx);
   return view;
 }
 
