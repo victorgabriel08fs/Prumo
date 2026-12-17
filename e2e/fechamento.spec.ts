@@ -199,3 +199,79 @@ test("sem erros de acessibilidade nos dois temas, a 360 px e no desktop", async 
     await chooseTheme(page, "Escuro");
   }
 });
+
+test("Para onde foi o dinheiro: rosca com legenda e tabela, nos dois temas", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  try {
+    for (const [name, theme] of [
+      ["Escuro", "dark"],
+      ["Claro", "light"],
+    ] as const) {
+      await chooseTheme(page, name);
+      await page.setViewportSize({ width: 360, height: 900 });
+      await openClosing(page);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const card = page.getByRole("region", {
+        name: "Para onde foi o dinheiro",
+      });
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      // The donut is one image with a spoken summary, and the legend repeats
+      // each slice with its value and share (never color alone).
+      await expect(card.getByRole("img")).toHaveAccessibleName(/^Despesas de /);
+      const legend = card.getByRole("list");
+      expect(await legend.getByRole("listitem").count()).toBeGreaterThanOrEqual(
+        2,
+      );
+      expect(await legend.getByRole("listitem").count()).toBeLessThanOrEqual(6);
+      await expect(legend.getByText(/\d+%/).first()).toBeVisible();
+      await expectNoA11yViolations(page);
+
+      // The table twin.
+      await card.getByRole("button", { name: "Ver como tabela" }).click();
+      const table = card.getByRole("table", {
+        name: /^Despesas por categoria em /,
+      });
+      await expect(table).toBeVisible();
+      await expect(
+        table.getByRole("columnheader", { name: "Categoria" }),
+      ).toBeVisible();
+      await expect(
+        table.getByRole("columnheader", { name: "Parte" }),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+      await card.getByRole("button", { name: "Ver como gráfico" }).click();
+      await expect(legend).toBeVisible();
+    }
+  } finally {
+    await chooseTheme(page, "Escuro");
+  }
+});
+
+test("Para onde foi o dinheiro: o modo discreto mascara os valores e a fala, e deixa as partes", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // The switch lives on the Início; the mode holds across the app.
+  await page.goto("/inicio");
+  const hide = page.getByRole("button", { name: "Ocultar valores" });
+  await hide.click();
+  await expect(hide).toHaveAttribute("aria-pressed", "true");
+  try {
+    await openClosing(page);
+    const card = page.getByRole("region", { name: "Para onde foi o dinheiro" });
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card.locator("[data-privacy-value]").first()).toBeHidden();
+    await expect(card.locator("[data-privacy-mask]").first()).toBeVisible();
+    const donut = card.locator('[role="img"][aria-labelledby]');
+    await expect(donut).toHaveAccessibleName(/valor oculto/);
+    await expect(donut).not.toHaveAccessibleName(/R\$/);
+    await expect(
+      card.getByRole("list").getByText(/\d+%/).first(),
+    ).toBeVisible();
+  } finally {
+    await page.goto("/inicio");
+    await page.getByRole("button", { name: "Ocultar valores" }).click();
+  }
+});
