@@ -11,6 +11,7 @@ import {
   type InvoiceEntryView,
   InvoicePayments,
 } from "@/components/accounts/invoice-entries";
+import { InvoiceHistoryCard } from "@/components/accounts/invoice-history-card";
 import {
   invoiceForMonth,
   invoiceTabLabel,
@@ -244,6 +245,7 @@ async function CardDetail({
         defaultPaymentAccountId={account.card?.paymentAccountId ?? null}
         nonBusinessDue={nonBusiness.get(invoice.dueDate) ?? null}
       />
+      <InvoiceHistoryCard key={selectedMonth} tabs={tabs} />
       <BestDayCard
         closingDay={overview.cycle.closingDay}
         closingDate={currentInvoice.closingDate}
@@ -350,6 +352,7 @@ function CardSkeleton() {
         ))}
       </div>
       <Skeleton className="h-60 rounded-card" />
+      <Skeleton className="h-105 rounded-card min-[26rem]:h-95" />
       <Skeleton className="h-18 rounded-card" />
       <div className="mt-3 flex flex-col gap-3">
         <Skeleton className="h-4 w-44 rounded-chip" />
