@@ -873,6 +873,7 @@ O skeleton de "Quanto dá para gastar por dia" recebe o número de linhas por co
   - Ainda não há filtro de período (o mês faz esse papel) e valor, nem contagem ao vivo.
 - **Resumo** reflete exatamente o filtro aplicado. Com texto grande, as estatísticas quebram de linha (rótulo em cima, valor embaixo) em vez de cortar o valor; o desenho não tem divisórias entre elas. Valores a partir de R$ 1 mi a 200% em 360 px cabem: o `Money` encolhe (§5.4).
 - **Agrupamento por dia** com total do dia. Pendentes futuros aparecem em seção própria no topo: "Agendados (3)" recolhível.
+- **Data do pagamento** (sem flag): "Marcar como pago" (detalhe, "Pagar" do Início e do sino) num lançamento com data diferente de hoje abre a folha **"Quando foi o pagamento?"** ("Esta conta estava marcada para 18/dez."), com um radiogroup: **Dia do registro · 18/dez**, **Hoje · 21/dez** e **Outra data** (campo de data com `max` = hoje, rótulo "Data do pagamento"). A sugestão leva o selo "Sugerido" e o foco: conta fixa (veio de recorrência) sugere o dia do registro, conta variável sugere hoje (`suggestedPaymentChoice`, o único ponto a trocar). Registro no futuro não oferece o dia do registro (ninguém paga antes). Botões "Confirmar pagamento" e "Cancelar". "Outra data" vazia: "Escolha uma data."; depois de hoje: "Escolha uma data até hoje." Lançamento de hoje, cartão, aporte de meta e parcela pagam direto, sem a folha. Escolher o dia do registro paga sem mudar a data. O "hoje" vem do servidor. O toast "Marcado como pago · **Desfazer**" devolve também a data de antes. Linhas e alvos usam só tokens, com alvos de 44 px ou mais.
 - **Seleção múltipla**: a TopBar vira "3 selecionados" com ações Categoria, Marcar pago, Excluir; o total dos selecionados aparece num rodapé.
 - **Rolagem infinita** com keyset (50 por página); ao chegar ao fim, "Isso é tudo de outubro" + botão "Ver setembro".
 
@@ -1568,6 +1569,7 @@ Textos de vazio:
 |---|---|
 | Lançamento salvo | Despesa de R$ 64,50 salva · **Desfazer** |
 | Excluído | Lançamento excluído · **Desfazer** |
+| Data do pagamento | **Quando foi o pagamento?** · Esta conta estava marcada para 12/dez. · Dia do registro · 12/dez (Sugerido) · Hoje · 18/dez · Outra data · **Confirmar pagamento** · Cancelar · Escolha uma data. · Escolha uma data até hoje. · A data do pagamento não pode ser no futuro. · Já existe um lançamento desta conta em 11/10. Escolha outra data. |
 | Etiqueta | Etiqueta viagem criada. · Etiqueta viagem arquivada. · **Desfazer** · Etiqueta viagem restaurada. |
 | Login bloqueado por e-mail | Muitas tentativas com este e-mail. Tente de novo em 12 min ou entre com a passkey. |
 | Senha vazada | Essa senha já apareceu em vazamentos de outros sites. Escolha outra. |

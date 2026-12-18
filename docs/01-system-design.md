@@ -1246,7 +1246,7 @@ export const requireUser = cache(async () => {
 | | `deleteTransaction(id, scope)` / `restoreTransaction(id)` | soft delete + desfazer |
 | | `bulkUpdateTransactions(ids, patch)` | categoria, status, tags |
 | Etiquetas | `createTagAction` (cria, restaura a arquivada de mesmo nome ou, com `reuse`, devolve a ativa), `renameTagAction`, `setTagArchivedAction` | `tagIds` (até 10) em `createEntryAction` e em `updateTransactionAction`; escopo de série como o da categoria (esta e as pendentes) |
-| | `markAsPaid(id, paidOn?)` | |
+| | `markAsPaid(id, paidOn?)` (`setPaidAction`: `{ id, paid, paidOn?, restoreOccurredOn? }`, devolve `{ previousOccurredOn }`) | `paidOn` (só com `paid: true`) move `occurred_on` e `paid_at` para o dia do pagamento; futuro é recusado ("A data do pagamento não pode ser no futuro."); cartão, aporte de meta e parcela recusam `paidOn` (pagam na data do registro); transferência move as duas pernas (não move se uma está numa fatura); em recorrência, uma data já ocupada por outra ocorrência da série, apagada inclusive (índice único), é recusada com "Já existe um lançamento desta conta em dd/mm. Escolha outra data.", sem mudar nada (a violação 23505 vira o mesmo erro). Já pago não reescreve a data. Desfazer (`paid: false`) com `restoreOccurredOn` devolve a data de antes, com a mesma checagem de colisão. Só a pessoa dona do id; sem `paidOn`, o comportamento é o de sempre |
 | Contas | `createAccount`, `updateAccount`, `archiveAccount`, `reorderAccounts` | |
 | | `adjustBalance(accountId, newBalanceCents)` | gera lançamento `adjustment` com a diferença |
 | Cartões | `upsertCardDetails`, `payInvoice(invoiceId, fromAccountId, amountCents, date)` | pagamento parcial permitido |
