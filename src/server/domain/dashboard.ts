@@ -80,6 +80,10 @@ export type UpcomingItem = {
   icon: string;
   color: string;
   accountName: string;
+  /** From a recurrence (a fixed bill): "Pagar" suggests the record's day. */
+  recurring: boolean;
+  /** An installment or goal contribution: "Pagar" never asks the date. */
+  dateLocked: boolean;
   /** Invoice: the card account, for the link. */
   accountId: string;
   /** Due on a non-business day (flag alerta_dia_nao_util; see withNonBusinessDue). */
@@ -202,6 +206,11 @@ export async function getUpcoming(ctx: UserContext): Promise<UpcomingItem[]> {
         color: entry.categoryColor ?? "neutral",
         accountName: entry.accountName,
         accountId: entry.accountId,
+        recurring: entry.recurrenceId !== null,
+        dateLocked:
+          entry.installmentPlanId !== null ||
+          entry.goalId !== null ||
+          entry.invoiceId !== null,
       })),
     ...cards.flatMap((card, index) =>
       (invoicesByCard[index] ?? [])
@@ -222,6 +231,8 @@ export async function getUpcoming(ctx: UserContext): Promise<UpcomingItem[]> {
           color: card.color,
           accountName: card.name,
           accountId: card.id,
+          recurring: false,
+          dateLocked: true,
         })),
     ),
   ].sort((a, b) => a.dueOn.localeCompare(b.dueOn));

@@ -434,14 +434,29 @@ export async function bumpNotification(
  * Which of the transaction ids are the person's own entries still pending:
  * a notice offers "Marcar como pago" only for those.
  */
+export type PendingBill = {
+  occurredOn: string;
+  /** From a recurrence (a fixed bill). */
+  recurring: boolean;
+  /** Installment, goal contribution or card: paid on its own day. */
+  dateLocked: boolean;
+};
+
 export async function pendingTransactionIds(
   userId: string,
   ids: readonly string[],
   executor: Executor = db,
-): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
+): Promise<Map<string, PendingBill>> {
+  if (ids.length === 0) return new Map();
   const rows = await executor
-    .select({ id: transactions.id })
+    .select({
+      id: transactions.id,
+      occurredOn: transactions.occurredOn,
+      recurrenceId: transactions.recurrenceId,
+      installmentPlanId: transactions.installmentPlanId,
+      goalId: transactions.goalId,
+      invoiceId: transactions.invoiceId,
+    })
     .from(transactions)
     .where(
       and(
@@ -451,5 +466,17 @@ export async function pendingTransactionIds(
         isNull(transactions.deletedAt),
       ),
     );
-  return new Set(rows.map((row) => row.id));
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        occurredOn: row.occurredOn,
+        recurring: row.recurrenceId !== null,
+        dateLocked:
+          row.installmentPlanId !== null ||
+          row.goalId !== null ||
+          row.invoiceId !== null,
+      },
+    ]),
+  );
 }

@@ -196,6 +196,8 @@ describe("UpcomingBills", () => {
     icon: "house",
     color: "cat-1",
     accountName: "Conta principal",
+    recurring: false,
+    dateLocked: false,
     accountId: "a1",
     ...overrides,
   });

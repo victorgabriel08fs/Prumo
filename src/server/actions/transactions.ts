@@ -124,10 +124,32 @@ export const restoreTransactionsAction = authAction
   });
 
 export const setPaidAction = authAction
-  .inputSchema(z.object({ id: idSchema, paid: z.boolean() }))
-  .action(async ({ parsedInput: { id, paid }, ctx: { user } }) => {
-    await setTransactionPaid(await getUserContext(user.id), id, paid);
+  .inputSchema(
+    z
+      .object({
+        id: idSchema,
+        paid: z.boolean(),
+        /** Paying: the day the payment happened. */
+        paidOn: isoDate.optional(),
+        /** Undoing: the date the entry had before it was paid. */
+        restoreOccurredOn: isoDate.optional(),
+      })
+      .refine((input) => input.paidOn === undefined || input.paid, {
+        path: ["paidOn"],
+      })
+      .refine((input) => input.restoreOccurredOn === undefined || !input.paid, {
+        path: ["restoreOccurredOn"],
+      }),
+  )
+  .action(async ({ parsedInput: { id, paid, ...opts }, ctx: { user } }) => {
+    const result = await setTransactionPaid(
+      await getUserContext(user.id),
+      id,
+      paid,
+      opts,
+    );
     refresh();
+    return result;
   });
 
 /** Autocomplete for the description field; read-only. */

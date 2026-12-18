@@ -11,6 +11,10 @@ import {
   actionErrorMessage,
   NETWORK_ERROR,
 } from "@/components/transactions/action-result";
+import {
+  type PayableEntry,
+  usePayWithDate,
+} from "@/components/transactions/use-pay-with-date";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -68,6 +72,8 @@ export function NotificationsSheet({ timeZone }: { timeZone: string }) {
   const loadMore = useNotificationsStore((state) => state.loadMore);
   const router = useRouter();
   const markAllRead = useNotificationsStore((state) => state.markAllRead);
+  // The entry brings the server's today (the notices come from the server).
+  const { requestPay, sheet: paymentSheet } = usePayWithDate();
 
   // A fresh list each time the sheet opens; what is already there stays on
   // screen meanwhile.
@@ -90,6 +96,7 @@ export function NotificationsSheet({ timeZone }: { timeZone: string }) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
+      {paymentSheet}
       <SheetContent title="Notificações" bodyClassName="px-0">
         <NoticeList
           items={items}
@@ -100,11 +107,14 @@ export function NotificationsSheet({ timeZone }: { timeZone: string }) {
           onRetry={() => void load()}
           onMore={() => void loadMore()}
           onReadAll={() => void markAllRead()}
+          requestPay={requestPay}
         />
       </SheetContent>
     </Sheet>
   );
 }
+
+type RequestPay = (entry: PayableEntry, run: (paidOn?: string) => void) => void;
 
 type NoticeListProps = {
   items: NoticeItem[] | null;
@@ -115,6 +125,8 @@ type NoticeListProps = {
   onRetry: () => void;
   onMore: () => void;
   onReadAll: () => void;
+  /** Asks when a bill was paid; without it the bill is paid right away. */
+  requestPay?: RequestPay;
 };
 
 export function NoticeList({
@@ -126,6 +138,7 @@ export function NoticeList({
   onRetry,
   onMore,
   onReadAll,
+  requestPay,
 }: NoticeListProps) {
   // The day sections follow the moment the list arrived, not each render.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `items` is the trigger
@@ -199,6 +212,7 @@ export function NoticeList({
                 item={item}
                 now={now}
                 timeZone={timeZone}
+                requestPay={requestPay}
               />
             ))}
           </ul>
@@ -224,10 +238,12 @@ function NoticeRow({
   item,
   now,
   timeZone,
+  requestPay,
 }: {
   item: NoticeItem;
   now: number;
   timeZone: string;
+  requestPay?: RequestPay;
 }) {
   const setOpen = useNotificationsStore((state) => state.setOpen);
   const markRead = useNotificationsStore((state) => state.markRead);
@@ -338,37 +354,43 @@ function NoticeRow({
       return;
     }
     if (action.id === "mark_paid" && item.transactionId) {
-      setBusy(action.id);
-      try {
-        const result = await setPaidAction({
-          id: item.transactionId,
-          paid: true,
-        });
-        const error = actionErrorMessage(result);
-        if (error) {
-          toast.error(error);
-          return;
-        }
-        toast("Conta marcada como paga.");
-        useNotificationsStore.setState((state) => ({
-          items:
-            state.items?.map((candidate) =>
-              candidate.id === item.id
-                ? {
-                    ...candidate,
-                    actions: candidate.actions.filter(
-                      (entry) => entry.id !== "mark_paid",
-                    ),
-                  }
-                : candidate,
-            ) ?? null,
-        }));
-        if (!item.read) void markRead([item.id]);
-      } catch {
-        toast.error(NETWORK_ERROR);
-      } finally {
-        setBusy(null);
+      const { payment, transactionId } = item;
+      // Without the entry's date it is paid right away.
+      if (payment && requestPay) {
+        requestPay(
+          {
+            occurredOn: payment.occurredOn,
+            recurring: payment.recurring,
+            today: payment.today,
+          },
+          (paidOn) => void markPaid(transactionId, paidOn),
+        );
+      } else {
+        await markPaid(transactionId);
       }
+    }
+  }
+
+  async function markPaid(transactionId: string, paidOn?: string) {
+    setBusy("mark_paid");
+    try {
+      const result = await setPaidAction({
+        id: transactionId,
+        paid: true,
+        paidOn,
+      });
+      const error = actionErrorMessage(result);
+      if (error) {
+        toast.error(error);
+        return;
+      }
+      toast("Conta marcada como paga.");
+      dropActions(["mark_paid"]);
+      if (!item.read) void markRead([item.id]);
+    } catch {
+      toast.error(NETWORK_ERROR);
+    } finally {
+      setBusy(null);
     }
   }
 

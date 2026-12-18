@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { NonBusinessHint } from "@/components/finance/non-business-hint";
 import { Money } from "@/components/money/money";
+import { usePayWithDate } from "@/components/transactions/use-pay-with-date";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CLAMP_TEXT, CLAMP_TITLE } from "@/components/ui/clamp";
@@ -41,6 +42,7 @@ type UpcomingBillsProps = {
 export function UpcomingBills({ items, today }: UpcomingBillsProps) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const { requestPay, sheet: paymentSheet } = usePayWithDate(today);
 
   const visible = items
     .filter((item) => !hidden.has(item.id))
@@ -59,8 +61,12 @@ export function UpcomingBills({ items, today }: UpcomingBillsProps) {
     });
   const setHiddenId = (id: string, on: boolean) => toggle(setHidden, id, on);
 
-  async function undo(item: UpcomingItem) {
-    const result = await setPaidAction({ id: item.id, paid: false });
+  async function undo(item: UpcomingItem, restoreOccurredOn?: string) {
+    const result = await setPaidAction({
+      id: item.id,
+      paid: false,
+      restoreOccurredOn,
+    });
     if (!result || result.serverError || result.validationErrors) {
       toast.error(
         result?.serverError ?? "Não deu para desfazer. Tente de novo.",
@@ -70,9 +76,20 @@ export function UpcomingBills({ items, today }: UpcomingBillsProps) {
     setHiddenId(item.id, false);
   }
 
-  async function pay(item: UpcomingItem) {
+  function pay(item: UpcomingItem) {
+    requestPay(
+      {
+        occurredOn: item.dueOn,
+        recurring: item.recurring,
+        dateLocked: item.dateLocked,
+      },
+      (paidOn) => void runPay(item, paidOn),
+    );
+  }
+
+  async function runPay(item: UpcomingItem, paidOn?: string) {
     toggle(setBusy, item.id, true);
-    const result = await setPaidAction({ id: item.id, paid: true });
+    const result = await setPaidAction({ id: item.id, paid: true, paidOn });
     toggle(setBusy, item.id, false);
     if (!result || result.serverError || result.validationErrors) {
       toast.error(
@@ -81,8 +98,11 @@ export function UpcomingBills({ items, today }: UpcomingBillsProps) {
       return;
     }
     setHiddenId(item.id, true);
+    const restoreOccurredOn = paidOn
+      ? result.data?.previousOccurredOn
+      : undefined;
     toastWithUndo(`${item.title} marcado como pago`, () => {
-      void undo(item);
+      void undo(item, restoreOccurredOn);
     });
   }
 
@@ -104,6 +124,7 @@ export function UpcomingBills({ items, today }: UpcomingBillsProps) {
 
   return (
     <Card className="px-4 py-1">
+      {paymentSheet}
       <ul className="[&>li+li]:border-t [&>li+li]:border-border">
         {visible.map((item) => {
           const due = dueLabel(item.dueOn, today, item.nonBusinessDue);

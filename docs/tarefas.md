@@ -271,6 +271,11 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Data do pagamento (versão 0.37.0) — 18/12/2026
+
+- [x] Marcar como pago pergunta quando foi o pagamento quando a data do lançamento não é hoje (Extrato, Início, sino): Dia do registro, Hoje ou Outra data até hoje; conta fixa (recorrência) sugere o dia do registro, variável sugere hoje (`src/lib/transactions/payment-date.ts`). `setTransactionPaid(ctx, id, paid, { paidOn?, restoreOccurredOn? })` move `occurred_on` e `paid_at`, recusa futuro, cartão, aporte e parcela, checa colisão na série (apagadas incluídas) e devolve `{ previousOccurredOn }` para o Desfazer. Docs/01 (`markAsPaid`) e docs/02 §6.4 e §10.3. Sem migração, flag, variável de ambiente nem CSP novos.
+- Fica para depois: pagar vários de uma vez na seleção múltipla do Extrato ("Marcar pago" em lote) continua pagando na data do registro; a regra de qual escolha sugerir é um ponto só, se o dono quiser outra.
+
 ### Veículo: gráfico da precisão (versão 0.36.0) — 17/12/2026
 
 - [x] Card "Precisão da autonomia": linha "Precisão a cada leitura" (0–100%, scrub, tabela Leitura · Odômetro · Precisão) com 2 ou mais leituras salvas; `readingPrecisionSeries` calcula cada ponto como a folha "Comparar autonomia" mostraria na hora (só dados anteriores, consumo médio atual). Docs/02 §6.21. A tela carrega as 24 leituras mais recentes (o gráfico vai até 24 pontos); a folha continua listando as 5 últimas.

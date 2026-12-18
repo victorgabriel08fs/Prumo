@@ -37,6 +37,7 @@ import {
 import { ruleLearning } from "@/lib/import/suggest";
 import { escapeLike } from "@/lib/text/like";
 import { db, type Executor } from "@/server/db/client";
+import { isUniqueViolation } from "@/server/db/errors";
 import {
   categories,
   finAccounts,
@@ -717,6 +718,10 @@ export async function pendingEntries(ctx: UserContext, until: string) {
       transferId: transactions.transferId,
       // The card leg of a scheduled invoice payment points at the invoice.
       invoiceId: transactions.invoiceId,
+      // "Pagar" asks when it was paid, except for these (see payment-date.ts).
+      recurrenceId: transactions.recurrenceId,
+      installmentPlanId: transactions.installmentPlanId,
+      goalId: transactions.goalId,
     })
     .from(transactions)
     .innerJoin(finAccounts, eq(finAccounts.id, transactions.accountId))
@@ -1244,25 +1249,101 @@ export async function restoreTransactions(ctx: UserContext, ids: string[]) {
   });
 }
 
+export type SetPaidOptions = {
+  /** Paying: the day the payment happened (today or earlier). */
+  paidOn?: string;
+  /** Undoing a payment: the date the entry had before it. */
+  restoreOccurredOn?: string;
+};
+
+const PAID_ON_FUTURE = "A data do pagamento não pode ser no futuro.";
+
+const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+/**
+ * Marks an entry (both legs of a transfer) as paid or pending. `paidOn`
+ * moves the entry to the day the payment really happened; undoing may put
+ * the original date back (`restoreOccurredOn`). Returns the date it had.
+ */
 export async function setTransactionPaid(
   ctx: UserContext,
   id: string,
   paid: boolean,
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    const row = await requireOwnedTransaction(tx, ctx, id);
-    if (isGoalContribution(row)) assertGoalContributionPaid(paid);
-    const where = row.transferId
-      ? eq(transactions.transferId, row.transferId)
-      : eq(transactions.id, row.id);
-    await tx
-      .update(transactions)
-      .set({
-        status: paid ? "paid" : "pending",
-        paidAt: paid ? new Date() : null,
-      })
-      .where(and(eq(transactions.userId, ctx.userId), where));
-  });
+  opts: SetPaidOptions = {},
+): Promise<{ previousOccurredOn: string }> {
+  const target = paid ? opts.paidOn : opts.restoreOccurredOn;
+  try {
+    return await db.transaction(async (tx) => {
+      const row = await requireOwnedTransaction(tx, ctx, id);
+      if (isGoalContribution(row)) assertGoalContributionPaid(paid);
+      const where = row.transferId
+        ? eq(transactions.transferId, row.transferId)
+        : eq(transactions.id, row.id);
+      const previousOccurredOn = row.occurredOn;
+      // Already in the wanted state: nothing is rewritten, so the date stays.
+      const alreadyPaid = paid && row.status === "paid";
+      let moveTo: string | null = null;
+      if (target && target !== row.occurredOn && !alreadyPaid) {
+        if (paid && target > ctx.todayIso)
+          throw new DomainError(PAID_ON_FUTURE);
+        if (paid && (row.invoiceId || row.installmentPlanId || row.goalId)) {
+          throw new DomainError(
+            "Este lançamento é pago na data em que está registrado.",
+          );
+        }
+        const legs = row.transferId
+          ? await tx
+              .select({ invoiceId: transactions.invoiceId })
+              .from(transactions)
+              .where(
+                and(
+                  eq(transactions.userId, ctx.userId),
+                  eq(transactions.transferId, row.transferId),
+                ),
+              )
+          : [];
+        const onInvoice = legs.some((leg) => leg.invoiceId !== null);
+        if (!onInvoice && !row.invoiceId) {
+          if (row.recurrenceId) {
+            // Deleted occurrences hold their day too (unique index).
+            const [clash] = await tx
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(
+                and(
+                  eq(transactions.recurrenceId, row.recurrenceId),
+                  eq(transactions.occurredOn, target),
+                  ne(transactions.id, row.id),
+                ),
+              )
+              .limit(1);
+            if (clash) {
+              throw new DomainError(
+                `Já existe um lançamento desta conta em ${dayMonth(target)}. Escolha outra data.`,
+              );
+            }
+          }
+          moveTo = target;
+        }
+      }
+      await tx
+        .update(transactions)
+        .set({
+          status: paid ? "paid" : "pending",
+          paidAt: paid ? (alreadyPaid ? row.paidAt : new Date()) : null,
+          ...(moveTo ? { occurredOn: moveTo } : {}),
+        })
+        .where(and(eq(transactions.userId, ctx.userId), where));
+      return { previousOccurredOn };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error) && target) {
+      throw new DomainError(
+        `Já existe um lançamento desta conta em ${dayMonth(target)}. Escolha outra data.`,
+      );
+    }
+    throw error;
+  }
 }
 
 export type DescriptionSuggestion = {
