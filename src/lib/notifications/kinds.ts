@@ -101,6 +101,11 @@ export type NoticeItem = {
   actions: NoticeAction[];
   /** With a "mark_paid" action: the entry it pays. */
   transactionId?: string;
+  /**
+   * With "mark_paid": what the sheet needs to ask when it was paid. Absent
+   * when the bill is paid on its own day (installment, goal, card).
+   */
+  payment?: { occurredOn: string; recurring: boolean; today: string };
   /** With "accept_share" / "decline_share": the invite (share_members.id). */
   inviteId?: string;
   /** With "record_settlement": what goes into "Nova transação". */

@@ -48,6 +48,7 @@ import {
   statusOf,
   TransactionDetailSheet,
 } from "./transaction-detail-sheet";
+import { usePayWithDate } from "./use-pay-with-date";
 import { useStatementFilters } from "./use-statement-filters";
 
 type StatementListProps = {
@@ -115,6 +116,7 @@ export function StatementList({
   const [scheduledOpen, setScheduledOpen] = useState(true);
   const returnFocus = useRef<HTMLElement | null>(null);
   const scheduledId = useId();
+  const { requestPay, sheet: paymentSheet } = usePayWithDate(today);
 
   const selectedId = selected?.id;
   // The open entry left the list (moved to another month, deleted elsewhere).
@@ -135,6 +137,14 @@ export function StatementList({
   }
 
   function setPaid(item: StatementItem, paid: boolean) {
+    if (paid) {
+      requestPay(item, (paidOn) => runSetPaid(item, true, paidOn));
+      return;
+    }
+    runSetPaid(item, false);
+  }
+
+  function runSetPaid(item: StatementItem, paid: boolean, paidOn?: string) {
     startTransition(async () => {
       applyOptimistic({
         type: "status",
@@ -142,15 +152,17 @@ export function StatementList({
         status: paid ? "paid" : "pending",
       });
       try {
-        const result = await setPaidAction({ id: item.id, paid });
+        const result = await setPaidAction({ id: item.id, paid, paidOn });
         const message = actionErrorMessage(result);
         if (message) {
           toast.error(message);
           return;
         }
+        // Undoing a payment made on another day puts the old date back.
+        const moved = paidOn ? result?.data?.previousOccurredOn : undefined;
         toastWithUndo(
           paid ? "Marcado como pago" : "Marcado como pendente",
-          () => void undoPaid(item.id, !paid),
+          () => void undoPaid(item.id, !paid, moved),
         );
       } catch {
         toast.error(NETWORK_ERROR);
@@ -158,9 +170,15 @@ export function StatementList({
     });
   }
 
-  async function undoPaid(id: string, paid: boolean) {
+  async function undoPaid(
+    id: string,
+    paid: boolean,
+    restoreOccurredOn?: string,
+  ) {
     try {
-      const message = actionErrorMessage(await setPaidAction({ id, paid }));
+      const message = actionErrorMessage(
+        await setPaidAction({ id, paid, restoreOccurredOn }),
+      );
       if (message) toast.error(message);
     } catch {
       toast.error(NETWORK_ERROR);
@@ -229,6 +247,7 @@ export function StatementList({
           query={query}
         />
         {detail}
+        {paymentSheet}
       </>
     );
   }
@@ -304,6 +323,7 @@ export function StatementList({
       </div>
 
       {detail}
+      {paymentSheet}
     </div>
   );
 }

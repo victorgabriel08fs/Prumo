@@ -12,6 +12,7 @@ import {
 } from "@/lib/security/idle-lock";
 import { isSharePayload } from "@/lib/sharing/messages";
 import { getSessionState } from "@/server/dal";
+import { getUserContext } from "@/server/domain/context";
 import {
   countUnreadNotifications,
   listNotifications,
@@ -105,9 +106,10 @@ export async function GET(request: NextRequest): Promise<Response> {
       if (row.payload.type === "share_invite")
         inviteIds.push(row.payload.memberId);
     }
-    const [pending, sharing] = await Promise.all([
+    const [pending, sharing, userContext] = await Promise.all([
       pendingTransactionIds(userId, billIds),
       noticeStates(userId, [...groupIds], inviteIds),
+      billIds.length > 0 ? getUserContext(userId) : null,
     ]);
 
     const items = rows.flatMap((row): NoticeItem[] => {
@@ -138,7 +140,8 @@ export async function GET(request: NextRequest): Promise<Response> {
         row.payload.type === "bills_due"
           ? singleBillId(row.payload.itemKeys)
           : null;
-      const payable = billId !== null && pending.has(billId);
+      const bill = billId !== null ? pending.get(billId) : undefined;
+      const payable = billId !== null && bill !== undefined;
       return [
         {
           id: row.id,
@@ -158,6 +161,15 @@ export async function GET(request: NextRequest): Promise<Response> {
               ]
             : rendered.actions,
           ...(payable ? { transactionId: billId } : {}),
+          ...(bill && !bill.dateLocked && userContext
+            ? {
+                payment: {
+                  occurredOn: bill.occurredOn,
+                  recurring: bill.recurring,
+                  today: userContext.todayIso,
+                },
+              }
+            : {}),
           ...shareExtras,
         },
       ];

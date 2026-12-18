@@ -27,6 +27,10 @@ vi.mock("@/server/domain/notifications", () => ({
   pendingTransactionIds: mocks.pending,
 }));
 
+vi.mock("@/server/domain/context", () => ({
+  getUserContext: async () => ({ todayIso: "2026-11-12" }),
+}));
+
 vi.mock("@/server/domain/sharing/groups", () => ({
   noticeStates: mocks.states,
 }));
@@ -60,7 +64,11 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: "ana" } });
   mocks.getFlags.mockResolvedValue({ central_notificacoes: true });
   mocks.count.mockResolvedValue(1);
-  mocks.pending.mockResolvedValue(new Set([BILL]));
+  mocks.pending.mockResolvedValue(
+    new Map([
+      [BILL, { occurredOn: "2026-11-13", recurring: true, dateLocked: false }],
+    ]),
+  );
   mocks.states.mockResolvedValue({
     activeGroups: new Set(),
     openInvites: new Set(),
@@ -114,7 +122,7 @@ describe("GET /api/notificacoes", () => {
   });
 
   it("offers Marcar como pago only for one pending bill", async () => {
-    mocks.pending.mockResolvedValue(new Set());
+    mocks.pending.mockResolvedValue(new Map());
     mocks.list.mockResolvedValue({
       items: [
         row("n1", [`t:${BILL}:2026-11-13`]),
