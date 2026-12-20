@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MonthSwitcher, shiftMonth } from "@/components/app/month-switcher";
 import { PageHeader } from "@/components/app/page-header";
+import type { QuickAddAccount } from "@/components/quick-add/types";
 import {
   type StatementItem,
   summarize,
@@ -203,6 +204,18 @@ async function Statement({
     typeLabel: ACCOUNT_TYPE_LABELS[item.type],
     archived: item.archived,
   }));
+  // The accounts an entry can move to (the detail's "Conta").
+  const editAccounts: QuickAddAccount[] = accounts
+    .filter((item) => !item.archived)
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      type: item.type,
+      typeLabel: ACCOUNT_TYPE_LABELS[item.type],
+      icon: item.icon,
+      color: item.color,
+      card: null,
+    }));
   const filterCategories: FilterCategory[] = categories.map((item) => ({
     id: item.id,
     kind: item.kind,
@@ -259,6 +272,7 @@ async function Statement({
           query={filters.q}
           categories={filterCategories}
           tags={tags}
+          accounts={editAccounts}
           sharing={sharing ? sharing[0] : null}
           moods={moodByDay ? Object.fromEntries(moodByDay) : null}
         />
