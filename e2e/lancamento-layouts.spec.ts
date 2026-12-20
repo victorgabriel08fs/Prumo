@@ -129,7 +129,7 @@ test("Duas etapas: valor, Continuar, detalhes, salvar; e voltar pelo resumo", as
   // Step 2 ("Detalhes"): the summary line is a button back to the amount.
   const details = page.getByRole("dialog", { name: "Detalhes" });
   const summary = details.getByRole("button", {
-    name: "Mudar valor: R$ 45,00",
+    name: "Despesa R$ 45,00. Mudar valor",
   });
   await expect(summary).toBeVisible();
   await expect(keypad).toHaveCount(0);
@@ -236,18 +236,14 @@ for (const theme of ["Escuro", "Claro"] as const) {
     await expect(
       page
         .getByRole("dialog", { name: "Detalhes" })
-        .getByRole("button", { name: /^Mudar valor/ }),
+        .getByRole("button", { name: /Mudar valor$/ }),
     ).toBeVisible();
     await expectNoHorizontalScroll(page, `Duas etapas passo 2, ${theme}`);
   });
 
-  // BUG (dev): the Status switch of step 2 carries aria-valuetext, which a
-  // button with a switch role does not support (axe aria-allowed-attr,
-  // layout-steps.tsx). test.fail() flips to a failure once it is fixed.
   test(`Duas etapas, passo 2, tema ${theme}: sem violações de acessibilidade`, async ({
     page,
   }) => {
-    test.fail(true, "aria-valuetext não é permitido no switch do Status");
     test.setTimeout(120_000);
     await chooseTheme(page, theme);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -262,14 +258,9 @@ for (const theme of ["Escuro", "Claro"] as const) {
   });
 }
 
-// BUG (dev): the first tap on a text field inside the "Mais opções" panel
-// re-mounts the panel (the keypad hides, the body changes shape) and its
-// effect moves the focus to the title, so the system keyboard closes and
-// what is typed is lost. test.fail() flips to a failure once it is fixed.
 test("tocar na Nota do painel Mais mantém o foco no campo", async ({
   page,
 }) => {
-  test.fail(true, "Painel Mais re-monta ao focar um campo e rouba o foco");
   test.setTimeout(60_000);
   await setEntryLayout(page, "compact");
   const sheet = await openNewEntry(page);

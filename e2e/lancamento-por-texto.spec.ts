@@ -103,11 +103,8 @@ test("Enter no campo preenche e não salva; sem valor, avisa", async ({
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
 
-// BUG (dev): with nothing typed, "Digite um valor" takes the line under the
-// amount, so the warning of "Preencher" never shows (layout-compact.tsx,
-// `amountMessage ?? caption`). test.fail() flips once it is fixed.
+// With nothing typed, the warning of "Preencher" still shows under the amount.
 test("sem valor, o aviso do Preencher aparece", async ({ page }) => {
-  test.fail(true, "O aviso some atrás de “Digite um valor”");
   test.setTimeout(120_000);
   const sheet = await openSheet(page);
   const field = await openText(sheet);
@@ -149,7 +146,7 @@ test("aprende a categoria corrigida e mostra o selo “sugerida”", async ({
     const sheet = await openSheet(page);
     await (await openText(sheet)).fill(text);
     await sheet.getByRole("button", { name: "Preencher" }).click();
-    await expect(sheet.getByText(/^Preenchido: /)).toBeVisible({
+    await expect(sheet.getByText(/Preenchido: /)).toBeVisible({
       timeout: 30_000,
     });
     return sheet;

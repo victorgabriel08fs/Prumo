@@ -196,7 +196,13 @@ export function LayoutCompact({ entry }: { entry: QuickAddEntry }) {
           expression={draft.expression}
           kind={kind}
           compact
-          message={amountMessage ?? caption}
+          message={
+            amountError
+              ? amountMessage
+              : textNote
+                ? caption
+                : (amountMessage ?? caption)
+          }
           messageTone={amountError ? "error" : "hint"}
           messageId={amountMessageId}
           shakeSignal={shakeSignal}

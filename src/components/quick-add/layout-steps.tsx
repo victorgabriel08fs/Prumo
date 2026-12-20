@@ -325,7 +325,6 @@ function useDetailsStep(entry: QuickAddEntry, onPickDate: () => void) {
           labelledBy={paidLabelId}
           describedBy={undefined}
           onCheckedChange={(next) => edit({ paid: next })}
-          aria-valuetext={status}
         />
       </div>
       {kind === "transfer" ? null : (
@@ -336,9 +335,7 @@ function useDetailsStep(entry: QuickAddEntry, onPickDate: () => void) {
           onClick={() => setMoreOpen(!moreOpen)}
           className={rowClass}
         >
-          <span className="shrink-0 font-semibold text-primary">
-            Mais opções
-          </span>
+          <span className="shrink-0 font-semibold text-fg">Mais opções</span>
           <span className="min-w-0 flex-1 truncate text-callout text-fg-3">
             · {hint}
           </span>
@@ -357,12 +354,12 @@ function useDetailsStep(entry: QuickAddEntry, onPickDate: () => void) {
   const topBlock = (
     <button
       type="button"
-      aria-label={`Mudar valor: ${total}`}
+      aria-label={`${KIND_TITLE[kind]} ${total}. Mudar valor`}
       onClick={() => setStep(1)}
       className="flex min-h-11 w-full items-center gap-2 rounded-control bg-surface-2 pr-4 pl-2 text-body"
     >
       <ChevronLeft aria-hidden="true" className="size-5 shrink-0 text-fg-3" />
-      <span className="flex-1 text-left text-fg-2">{KIND_TITLE[kind]}</span>
+      <span className="flex-1 text-left text-fg-2">{KIND_TITLE[kind]}</span>{" "}
       <span className="font-bold tabular-nums">{total}</span>
       <Pencil aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
     </button>
