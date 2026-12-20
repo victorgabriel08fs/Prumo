@@ -342,6 +342,8 @@ export function SheetContent({
     if (pinned && panelRef.current) panelRef.current.scrollTop = 0;
   }, [pinned]);
 
+  // The region (and with it the footer element) is rebuilt when this changes.
+  const regionMode = together ? (flow ? "flow" : "scroll") : "body";
   // Height of the sticky footer, for the 24px a focused field keeps above it.
   const hasFooter = footer !== undefined && footer !== null;
   // A full-height panel under 32rem (in the page's rem: large text counts)
@@ -350,6 +352,7 @@ export function SheetContent({
   const [footerTooTall, setFooterTooTall] = useState(false);
   const scrollsFooter =
     !pinned && shortPanel && !(stickyFooter && !footerTooTall);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: regionMode rebuilds the footer element, so the observer must be re-attached
   useLayoutEffect(() => {
     if (!contentEl || !hasFooter) return;
     const footerEl = contentEl.querySelector<HTMLElement>(
@@ -378,7 +381,7 @@ export function SheetContent({
       observer.disconnect();
       contentEl.style.removeProperty("--sheet-footer-h");
     };
-  }, [contentEl, hasFooter]);
+  }, [contentEl, hasFooter, regionMode]);
 
   // A footer stuck over the content: the bottom shadow sits above it.
   const footerStuck =
@@ -515,7 +518,7 @@ export function SheetContent({
               </div>
             ) : null}
             <ScrollRegion
-              mode={together ? (flow ? "flow" : "scroll") : "body"}
+              mode={regionMode}
               shadow={scrollShadow}
               endInset={endInset}
               bodyClassName={cn(

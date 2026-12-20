@@ -139,13 +139,6 @@ for (const size of SIZES) {
       page,
     }) => {
       test.setTimeout(180_000);
-      // BUG (dev): with the system keyboard up on a short screen the focused
-      // Descrição ends up under the sticky Salvar footer (360x560 at 100%,
-      // 430x932 at 200%); see the QA report of the task.
-      test.fixme(
-        (size.height === 560 && !bigText) || (size.height === 932 && bigText),
-        "Descrição some atrás do rodapé com o teclado do sistema",
-      );
       await page.setViewportSize(size);
       await fakeIosKeyboard(page);
       await page.goto("/inicio");
@@ -413,7 +406,7 @@ for (const size of [
   });
 }
 
-test("empilhado a 200%: a folha rola, o teclado vem depois do conteúdo e Salvar fica fixo", async ({
+test("empilhado a 200%: a folha rola, o teclado vem depois do conteúdo e Salvar fica ao alcance", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -442,11 +435,11 @@ test("empilhado a 200%: a folha rola, o teclado vem depois do conteúdo e Salvar
     .boundingBox();
   if (!keypad || !actions) throw new Error("sem medidas");
   expect(keypad.y, "o teclado vem depois das ações").toBeGreaterThan(actions.y);
-  await expectUnobstructed(
-    sheet.getByRole("button", { name: "Salvar despesa" }),
-    "Salvar despesa empilhado",
-    780,
-  );
+  // 360x780 at 200%: a stuck footer (161 px) would cover the amount, so Salvar
+  // goes at the end of the scroll instead; either way it is reachable.
+  const save = sheet.getByRole("button", { name: "Salvar despesa" });
+  await save.scrollIntoViewIfNeeded();
+  await expectUnobstructed(save, "Salvar despesa empilhado", 780);
 });
 
 test("outra folha no iOS: a folha sobe com o teclado e volta ao fundo sem ele", async ({

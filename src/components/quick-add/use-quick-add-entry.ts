@@ -258,7 +258,10 @@ export function useQuickAddEntry(data: QuickAddSheetData) {
   function onSheetFocus(event: FocusEvent<HTMLDivElement>) {
     // The system keyboard takes over while a text field has the focus.
     const target = event.target as HTMLElement;
+    // A panel (Data, Mais opções) already took the keypad's place: hiding it
+    // here would reshape the sheet, remount the panel and steal the focus.
     if (
+      panel === "keypad" &&
       event.currentTarget.contains(target) &&
       target.matches(KEYBOARD_FIELDS)
     ) {
