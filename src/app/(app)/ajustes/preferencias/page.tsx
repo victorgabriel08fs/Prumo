@@ -50,13 +50,13 @@ async function Preferences() {
         currentMonth={isoMonth(toYearMonth(ctx.today))}
         afterAppearance={
           <>
-            <EntryLayoutPreference initial={entryLayout} />
             {homeLayout ? (
               <HomeCustomizeRow
                 entries={homeLayout.entries}
                 customized={homeLayout.customized}
               />
             ) : null}
+            <EntryLayoutPreference initial={entryLayout} />
           </>
         }
       />

@@ -94,14 +94,6 @@ A tarefa foi entregue em 20/12/2026, v0.38.0 (ver "Entregue"). Fica para depois:
 - **Preferência por aparelho**: o layout vale na conta e em todos os aparelhos; no desktop é ignorado.
 - **Chave do "Adicionar outra"** no `localStorage` por pessoa (`meu-finan:quick-add:keep-adding`): continua sem o id da pessoa (regra de um aparelho, várias contas).
 - **Aparelho iOS real**: o teclado do sistema na Nota da mini-folha e na Descrição segue simulado nos testes.
-- **Bugs abertos para o `dev`** (cobertos por testes com `test.fail`, que viram falha quando forem corrigidos):
-  - [ ] Tocar num campo de texto do painel Mais opções (Nota, busca de etiquetas) remonta o painel: o teclado do sistema fecha e o foco vai para o título (`entry-panel.tsx` + `setKeypadVisible(false)` em `onSheetFocus`; `e2e/lancamento-layouts.spec.ts`).
-  - [ ] "Duas etapas", passo 2: o switch de Status leva `aria-valuetext`, que o axe recusa num `button` com papel switch (`layout-steps.tsx`, `aria-allowed-attr`).
-  - [ ] "Tudo numa tela": sem valor, "Digite um valor" ocupa a linha sob o valor e esconde o aviso do Preencher ("Não encontrei o valor: digite no teclado."; `use-quick-add-entry.ts`, `amountMessage ?? caption`).
-  - [ ] Com o teclado do sistema na Descrição, em tela curta (360 × 560) ou a 200% (430 × 932), o campo some atrás do rodapé fixo (`e2e/teclado-folha.spec.ts`, `test.fixme`).
-  - [ ] Mini-folha com pergunta de escopo: "Cancelar" volta ao campo com o texto original, não com o que foi digitado.
-  - [ ] Preferências: a seção "Nova transação" empurrou a linha do Início para baixo da dobra (862 de 915 px num Pixel 7), e o balão `preferencias-inicio` não aparece (precisa de 60% do alvo à vista, `src/components/tips/dom.ts`): pôr a seção depois do Início ou fazer o balão rolar até o alvo (`e2e/tips.spec.ts`, `test.fail`).
-  - [ ] A 200% em 360 × 640 o segmented de tipo vira 4 linhas (272 px) e o valor abre abaixo do rodapé fixo, a um rolar de distância.
 
 ## 23. Modal de lançamento: valor visível com o teclado
 
