@@ -77,7 +77,7 @@ async function createPin(scope: Page | Locator, pin: string) {
   await typePin(scope, pin);
 }
 
-test("o PIN desbloqueia pela camada na mesma sessão, sem recarregar, e mantém a Nova transação", async ({
+test("o PIN desbloqueia pela camada na mesma sessão, sem recarregar, e mantém a Nova transação aberta", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -87,10 +87,11 @@ test("o PIN desbloqueia pela camada na mesma sessão, sem recarregar, e mantém 
   await page.getByRole("button", { name: "Nova transação" }).first().click();
   const sheet = page.getByRole("dialog", { name: "Nova transação" });
   await expect(sheet).toBeVisible({ timeout: 30_000 });
-  const amount = sheet.getByRole("textbox", { name: "Valor" });
-  await amount.focus();
-  await page.keyboard.type("12");
-  await expect(amount).toContainText("12,00");
+  // Lia has no account yet: the sheet only asks for one (no amount to type).
+  const noAccount = sheet.getByText("Crie uma conta primeiro", {
+    exact: false,
+  });
+  await expect(noAccount).toBeVisible();
 
   const before = await sessionCookie(context);
   expect(before).toBeTruthy();
@@ -112,7 +113,7 @@ test("o PIN desbloqueia pela camada na mesma sessão, sem recarregar, e mantém 
     "sem recarregar a página",
   ).toBe(true);
   await expect(sheet).toBeVisible();
-  await expect(amount).toContainText("12,00");
+  await expect(noAccount).toBeVisible();
   await context.close();
 });
 

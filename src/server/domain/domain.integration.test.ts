@@ -682,6 +682,81 @@ describe("another account's category", () => {
   });
 });
 
+describe("editing the account of an entry (edição por linha)", () => {
+  it("moves an expense to another of the person's accounts", async () => {
+    const t = d.transactions;
+    const { ids: made } = await t.createTransaction(ctx, {
+      kind: "expense",
+      amountCents: 1_234,
+      accountId: ids.checking,
+      categoryId: ids.groceries,
+      description: "Troca de conta",
+      occurredOn: "2026-10-12",
+    });
+    const [id] = made;
+    if (!id) throw new Error("despesa");
+    await t.updateTransaction(ctx, id, { accountId: ids.wallet }, "this");
+    expect(await t.getTransaction(ctx, id)).toMatchObject({
+      accountId: ids.wallet,
+      amountCents: -1_234,
+      description: "Troca de conta",
+    });
+  });
+
+  it("refuses an account of another person", async () => {
+    const t = d.transactions;
+    const { db } = await import("../db/client");
+    const schema = await import("../db/schema");
+    const { ensureOwnerDefaults } = await import("../db/seed-defaults");
+    await db
+      .insert(schema.user)
+      .values({ id: "dono-da-conta", name: "Carla", email: "c@exemplo.com" });
+    await ensureOwnerDefaults("dono-da-conta");
+    const foreign = await d.accounts.createAccount("dono-da-conta", {
+      name: "Alheia",
+      type: "cash",
+      initialBalanceCents: 0,
+    });
+    const { ids: made } = await t.createTransaction(ctx, {
+      kind: "expense",
+      amountCents: 500,
+      accountId: ids.checking,
+      categoryId: ids.groceries,
+      description: "Fica onde está",
+      occurredOn: "2026-10-12",
+    });
+    const [id] = made;
+    if (!id) throw new Error("despesa");
+    await expect(
+      t.updateTransaction(ctx, id, { accountId: foreign }, "this"),
+    ).rejects.toThrow("Conta não encontrad");
+    expect(await t.getTransaction(ctx, id)).toMatchObject({
+      accountId: ids.checking,
+    });
+  });
+
+  it("refuses to change the accounts of a transfer", async () => {
+    const t = d.transactions;
+    const sent = await t.createTransfer(ctx, {
+      fromAccountId: ids.checking,
+      toAccountId: ids.reserve,
+      amountCents: 3_000,
+      occurredOn: "2026-10-12",
+    });
+    const { items } = await t.listTransactions(ctx, {
+      start: "2026-10-12",
+      end: "2026-10-12",
+      accountId: ids.checking,
+      kind: "transfer",
+    });
+    const leg = items.find((item) => item.transferId === sent.transferId);
+    if (!leg) throw new Error("transferência");
+    await expect(
+      t.updateTransaction(ctx, leg.id, { accountId: ids.wallet }, "this"),
+    ).rejects.toThrow("exclua e crie a transferência de novo");
+  });
+});
+
 describe("statement filters", () => {
   it("brings a parent category's subcategories, only on the given ids", async () => {
     const { db } = await import("../db/client");

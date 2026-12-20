@@ -220,9 +220,11 @@ test("edita todos os lançamentos de uma recorrência", async ({ page }) => {
     .click();
   const sheet = page.getByRole("dialog", { name: "Internet" });
   await expect(sheet.getByText("Todo mês, no dia 20")).toBeVisible();
-  await sheet.getByRole("button", { name: "Editar" }).click();
-  await page.getByLabel("Descrição").fill("Internet fibra");
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await sheet
+    .getByRole("button", { name: "Descrição: Internet. Mudar" })
+    .click();
+  await page.getByLabel("Descrição", { exact: true }).fill("Internet fibra");
+  await page.getByRole("button", { name: "Salvar descrição" }).click();
   await page.getByRole("button", { name: "Todos", exact: true }).click();
   await expect(page.getByText("Lançamentos atualizados")).toBeVisible();
   // The sheet goes back to the details; close it. Closing steps back in

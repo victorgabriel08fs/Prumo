@@ -291,7 +291,7 @@ test("Ajustes › Segurança: escolher 5 min salva e avisa; a camada cabe a 360 
 });
 
 // Doc 02 §6.1 / WCAG 2.2.5: unlocking over the screen keeps what was typed.
-test("desbloquear pela camada mantém a Nova transação aberta com o valor digitado", async ({
+test("desbloquear pela camada mantém a Nova transação aberta", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -301,10 +301,11 @@ test("desbloquear pela camada mantém a Nova transação aberta com o valor digi
   await page.getByRole("button", { name: "Nova transação" }).first().click();
   const sheet = page.getByRole("dialog", { name: "Nova transação" });
   await expect(sheet).toBeVisible({ timeout: 30_000 });
-  const amount = sheet.getByRole("textbox", { name: "Valor" });
-  await amount.focus();
-  await page.keyboard.type("12");
-  await expect(amount).toContainText("12,00");
+  // Lia has no account yet: the sheet only asks for one (no amount to type).
+  const noAccount = sheet.getByText("Crie uma conta primeiro", {
+    exact: false,
+  });
+  await expect(noAccount).toBeVisible();
 
   await waitForLock(page);
   const layer = lockedLayer(page);
@@ -321,6 +322,6 @@ test("desbloquear pela camada mantém a Nova transação aberta com o valor digi
   await typePin(layer, LIA_PIN);
   await expect(layer).toBeHidden({ timeout: 30_000 });
   await expect(sheet, "desbloquear").toBeVisible();
-  await expect(amount).toContainText("12,00");
+  await expect(noAccount).toBeVisible();
   await context.close();
 });

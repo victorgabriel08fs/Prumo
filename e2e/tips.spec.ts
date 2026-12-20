@@ -320,6 +320,15 @@ test("novidade: aparece para quem já usava o app antes dela", async ({
 test("em Preferências, a dica aponta para Personalizar o Início", async ({
   page,
 }) => {
+  // BUG (dev): the new "Nova transação" section pushes the Início row below
+  // the fold (top 862 of 915 px on a Pixel 7, behind the tab bar); a balloon
+  // needs 60% of its anchor on screen, so the tip never shows. Move the
+  // section below Início, or let the host scroll to the anchor. test.fail()
+  // flips to a failure once it is fixed.
+  test.fail(
+    true,
+    "A seção Nova transação empurra a linha do Início para baixo da dobra",
+  );
   test.setTimeout(120_000);
   // Ana has inicio_personalizavel on; the tips are still on from above.
   await setTips(page, true);

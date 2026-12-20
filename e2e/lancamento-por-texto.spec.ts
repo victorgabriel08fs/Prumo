@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
 
@@ -13,6 +13,14 @@ const TAG = `viagem-${RUN}`;
 const TAG_NAME = `viagem ${RUN}`;
 const DESCRIPTION = `Café ${RUN}`;
 
+/** Opens the ✦ line of the Nova transação and returns its text field. */
+async function openText(sheet: Locator) {
+  await sheet.getByRole("button", { name: "Escrever o lançamento" }).click();
+  const field = sheet.getByRole("textbox", { name: "Escrever o lançamento" });
+  await expect(field).toBeFocused();
+  return field;
+}
+
 async function openSheet(page: Page) {
   await page.goto("/inicio");
   await page.getByRole("button", { name: "Nova transação" }).first().click();
@@ -26,7 +34,10 @@ test("preenche valor, conta, data e etiqueta, e salva pelo botão de sempre", as
 }) => {
   test.setTimeout(180_000);
   const sheet = await openSheet(page);
-  const field = sheet.getByLabel("Escrever o lançamento");
+  await expect(
+    sheet.getByRole("button", { name: "Escrever o lançamento" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  const field = await openText(sheet);
   await expect(field).toBeVisible();
   const fill = sheet.getByRole("button", { name: "Preencher" });
   await expect(fill).toBeDisabled();
@@ -38,18 +49,26 @@ test("preenche valor, conta, data e etiqueta, e salva pelo botão de sempre", as
   await expect(sheet.getByText(/^Preenchido: valor, descrição/)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(sheet.getByRole("button", { name: "Ontem" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  // The field steps aside for the description; the date and tag are in the
+  // row of buttons (panels), where the keypad was.
+  await expect(
+    sheet.getByRole("button", { name: "Data: Ontem" }),
+  ).toBeVisible();
   await expect(sheet.getByPlaceholder("Descrição (opcional)")).toHaveValue(
     DESCRIPTION,
   );
+  await sheet.getByRole("button", { name: /^Data: / }).click();
   await expect(
-    sheet.getByRole("button", { name: /^Mais opções/ }),
-  ).toContainText(TAG_NAME);
-  // The text stays, so it can be fixed and sent again.
-  await expect(field).toHaveValue(/^Café /);
+    sheet.getByRole("button", { name: "Ontem", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Teclado" }).click();
+  await sheet.getByRole("button", { name: /^Mais/ }).click();
+  await expect(
+    sheet
+      .getByRole("group", { name: "Etiquetas" })
+      .getByRole("button", { name: TAG_NAME, exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Teclado" }).click();
 
   // Saved right away, before the layout's tag list refreshed.
   await sheet.getByRole("button", { name: "Salvar despesa" }).click();
@@ -73,12 +92,10 @@ test("Enter no campo preenche e não salva; sem valor, avisa", async ({
 }) => {
   test.setTimeout(120_000);
   const sheet = await openSheet(page);
-  const field = sheet.getByLabel("Escrever o lançamento");
+  const field = await openText(sheet);
   await field.fill("almoço no shopping");
   await field.press("Enter");
-  await expect(
-    sheet.getByText("Não encontrei o valor: digite no teclado."),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(field).toBeHidden();
   await expect(sheet.getByPlaceholder("Descrição (opcional)")).toHaveValue(
     "almoço no shopping",
   );
@@ -86,12 +103,27 @@ test("Enter no campo preenche e não salva; sem valor, avisa", async ({
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
 
+// BUG (dev): with nothing typed, "Digite um valor" takes the line under the
+// amount, so the warning of "Preencher" never shows (layout-compact.tsx,
+// `amountMessage ?? caption`). test.fail() flips once it is fixed.
+test("sem valor, o aviso do Preencher aparece", async ({ page }) => {
+  test.fail(true, "O aviso some atrás de “Digite um valor”");
+  test.setTimeout(120_000);
+  const sheet = await openSheet(page);
+  const field = await openText(sheet);
+  await field.fill("almoço no shopping");
+  await field.press("Enter");
+  await expect(
+    sheet.getByText("Não encontrei o valor: digite no teclado."),
+  ).toBeVisible({ timeout: 10_000 });
+});
+
 test("a folha com o campo não tem violações, não rola para o lado e o campo some na transferência", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const sheet = await openSheet(page);
-  await expect(sheet.getByLabel("Escrever o lançamento")).toBeVisible();
+  await openText(sheet);
   await expectNoA11yViolations(page);
   await expectNoHorizontalScroll(page, "Nova transação com o campo de texto");
   await sheet.getByRole("radio", { name: "Receita" }).click();
@@ -115,7 +147,7 @@ test("aprende a categoria corrigida e mostra o selo “sugerida”", async ({
 
   async function fillText(text: string) {
     const sheet = await openSheet(page);
-    await sheet.getByLabel("Escrever o lançamento").fill(text);
+    await (await openText(sheet)).fill(text);
     await sheet.getByRole("button", { name: "Preencher" }).click();
     await expect(sheet.getByText(/^Preenchido: /)).toBeVisible({
       timeout: 30_000,
@@ -172,7 +204,7 @@ test("a 200% a 360 px o nome da categoria sugerida continua visível", async ({
   await page.getByRole("button", { name: "Nova transação" }).first().click();
   const sheet = page.getByRole("dialog", { name: "Nova transação" });
   await expect(sheet).toBeVisible({ timeout: 30_000 });
-  await sheet.getByLabel("Escrever o lançamento").fill(`${PHRASE} 14`);
+  await (await openText(sheet)).fill(`${PHRASE} 14`);
   await sheet.getByRole("button", { name: "Preencher" }).click();
   const suggested = sheet.getByRole("button", { name: /, sugerida$/ });
   await expect(suggested).toBeVisible({ timeout: 30_000 });

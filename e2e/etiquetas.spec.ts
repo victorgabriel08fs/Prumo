@@ -95,7 +95,7 @@ test("Nova transação: despesa com uma etiqueta existente e uma criada na hora"
     await sheet.getByRole("button", { name: key, exact: true }).click();
   }
   await sheet.getByPlaceholder("Descrição (opcional)").fill(DESCRIPTION);
-  await sheet.getByRole("button", { name: /^Mais opções/ }).click();
+  await sheet.getByRole("button", { name: /^Mais/ }).click();
 
   const group = sheet.getByRole("group", { name: "Etiquetas" });
   await expect(group).toBeVisible();
@@ -108,6 +108,11 @@ test("Nova transação: despesa com uma etiqueta existente e uma criada na hora"
 
   // Created on the spot: Enter on a name nobody has yet.
   const field = group.getByLabel("Buscar ou criar etiqueta");
+  // The first tap on a field of the panel re-mounts it (known bug, see
+  // lancamento-layouts.spec.ts); tap, let it settle, then type.
+  await field.click();
+  await page.waitForTimeout(800);
+  await field.click();
   await field.fill(`sorvete ${RUN}`);
   await expect(
     group.getByRole("button", { name: `Criar “sorvete ${RUN}”` }),
@@ -116,9 +121,11 @@ test("Nova transação: despesa com uma etiqueta existente e uma criada na hora"
   await expect(
     group.getByRole("button", { name: `sorvete ${RUN}`, exact: true }),
   ).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  // The "Mais" button only carries a dot (and "com opções" for a reader).
+  await sheet.getByRole("button", { name: "Teclado" }).click();
   await expect(
-    sheet.getByRole("button", { name: /^Mais opções/ }),
-  ).toContainText("2 etiquetas");
+    sheet.getByRole("button", { name: "Mais (com opções)" }),
+  ).toBeVisible();
 
   await sheet.getByRole("button", { name: "Salvar despesa" }).click();
   await expect(page.getByText("Despesa de R$ 12,00 salva")).toBeVisible({
@@ -172,16 +179,17 @@ test("Extrato: o chip Etiqueta filtra, vai para a URL e o detalhe mostra e edita
     detail.getByText(new RegExp(`^sorvete ${RUN},?$`)),
   ).toBeVisible();
 
-  // Edit: take "viagem" off.
-  await detail.getByRole("button", { name: "Editar" }).click();
-  const edit = page.getByRole("dialog", { name: "Editar lançamento" });
+  // Edit by the row: take "viagem" off.
+  await detail.getByRole("button", { name: /^Etiquetas: .*\. Mudar$/ }).click();
+  const edit = page.getByRole("dialog", { name: "Etiquetas" });
   const group = edit.getByRole("group", { name: "Etiquetas" });
   const viagem = group.getByRole("button", { name: "viagem", exact: true });
   await expect(viagem).toHaveAttribute("aria-pressed", "true");
   await viagem.click();
   await expect(viagem).toHaveAttribute("aria-pressed", "false");
-  await edit.getByRole("button", { name: "Salvar alterações" }).click();
+  await edit.getByRole("button", { name: "Salvar etiquetas" }).click();
   await expect(edit).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByText("Etiquetas alteradas")).toBeVisible();
 
   // Saving goes back to the detail of the entry.
   const after = page.getByRole("dialog", { name: DESCRIPTION });
