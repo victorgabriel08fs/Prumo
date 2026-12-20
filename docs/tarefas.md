@@ -4,7 +4,7 @@ O que falta fazer, em ordem de prioridade. Cada tarefa passa pelos agentes do pr
 
 ## Roadmap concluído
 
-Ordem definida em 13/11/2026 pelo dono: cada tarefa só depende das anteriores, e as pequenas vêm antes das que pedem mais contexto (uma tarefa por sessão, para caber no limite de tokens). As tarefas 14 (Maior gasto da semana) e 15 (Parcelas a terminar), de 13/11/2026, 16 (Comparado ao mês passado), 17 (Assinaturas do mês), 18 (Etiquetas), 19 (Gasto fora do padrão), 20 (Fechamento do mês) e 21 (Lançamento por texto), de 14/11/2026, a 23 (valor visível com o teclado) e a 24 (Prumo), de 15/11/2026, foram entregues (ver "Entregue"). Os blocos novos entram no Início personalizável (catálogo de blocos, flag `inicio_personalizavel`), cada um com skeleton e erro próprios.
+Ordem definida em 13/11/2026 pelo dono: cada tarefa só depende das anteriores, e as pequenas vêm antes das que pedem mais contexto (uma tarefa por sessão, para caber no limite de tokens). As tarefas 14 (Maior gasto da semana) e 15 (Parcelas a terminar), de 13/11/2026, 16 (Comparado ao mês passado), 17 (Assinaturas do mês), 18 (Etiquetas), 19 (Gasto fora do padrão), 20 (Fechamento do mês) e 21 (Lançamento por texto), de 14/11/2026, a 23 (valor visível com o teclado) e a 24 (Prumo), de 15/11/2026, e a 25 (lançamento sem rolagem), de 20/12/2026, foram entregues (ver "Entregue"). Os blocos novos entram no Início personalizável (catálogo de blocos, flag `inicio_personalizavel`), cada um com skeleton e erro próprios.
 
 ## S. Segurança e lançamento
 
@@ -86,12 +86,29 @@ A tarefa foi entregue em 14/11/2026 (ver "Entregue"). Fica para depois:
 - **Etiqueta criada sem salvar**: o campo cria a etiqueta na hora; se a pessoa fechar a folha sem salvar, ela fica (como no Enter do seletor de etiquetas).
 - **Voz** e **dia da semana no futuro** ("sexta" é sempre a mais recente que já passou).
 
+## 25. Lançamento sem rolagem: o que ficou de fora
+
+A tarefa foi entregue em 20/12/2026, v0.38.0 (ver "Entregue"). Fica para depois:
+
+- **Duplicar** (está no doc 02 §6.6, não existe no código), **Anexo** (câmera ou galeria) e **editar De e Para** de uma transferência (hoje: excluir e criar de novo).
+- **Preferência por aparelho**: o layout vale na conta e em todos os aparelhos; no desktop é ignorado.
+- **Chave do "Adicionar outra"** no `localStorage` por pessoa (`meu-finan:quick-add:keep-adding`): continua sem o id da pessoa (regra de um aparelho, várias contas).
+- **Aparelho iOS real**: o teclado do sistema na Nota da mini-folha e na Descrição segue simulado nos testes.
+- **Bugs abertos para o `dev`** (cobertos por testes com `test.fail`, que viram falha quando forem corrigidos):
+  - [ ] Tocar num campo de texto do painel Mais opções (Nota, busca de etiquetas) remonta o painel: o teclado do sistema fecha e o foco vai para o título (`entry-panel.tsx` + `setKeypadVisible(false)` em `onSheetFocus`; `e2e/lancamento-layouts.spec.ts`).
+  - [ ] "Duas etapas", passo 2: o switch de Status leva `aria-valuetext`, que o axe recusa num `button` com papel switch (`layout-steps.tsx`, `aria-allowed-attr`).
+  - [ ] "Tudo numa tela": sem valor, "Digite um valor" ocupa a linha sob o valor e esconde o aviso do Preencher ("Não encontrei o valor: digite no teclado."; `use-quick-add-entry.ts`, `amountMessage ?? caption`).
+  - [ ] Com o teclado do sistema na Descrição, em tela curta (360 × 560) ou a 200% (430 × 932), o campo some atrás do rodapé fixo (`e2e/teclado-folha.spec.ts`, `test.fixme`).
+  - [ ] Mini-folha com pergunta de escopo: "Cancelar" volta ao campo com o texto original, não com o que foi digitado.
+  - [ ] Preferências: a seção "Nova transação" empurrou a linha do Início para baixo da dobra (862 de 915 px num Pixel 7), e o balão `preferencias-inicio` não aparece (precisa de 60% do alvo à vista, `src/components/tips/dom.ts`): pôr a seção depois do Início ou fazer o balão rolar até o alvo (`e2e/tips.spec.ts`, `test.fail`).
+  - [ ] A 200% em 360 × 640 o segmented de tipo vira 4 linhas (272 px) e o valor abre abaixo do rodapé fixo, a um rolar de distância.
+
 ## 23. Modal de lançamento: valor visível com o teclado
 
 A tarefa foi entregue em 15/11/2026 (ver "Entregue"). Fica para depois:
 
-- **Nova transação a 100% em 360 px, depois de "Preencher"**: entre o valor e o teclado só aparecem ~40 px do formulário.
-- **Nova transação a 200% em 360 px de largura**: o teclado próprio pede rolagem, e "Salvar" continua no fim da rolagem (fixo cobriria o tipo e o valor; o rodapé tem ~177 px). Fixo a partir de 390 × 844.
+- [x] ~~**Nova transação a 100% em 360 px, depois de "Preencher"**: entre o valor e o teclado só aparecem ~40 px do formulário.~~ Resolvido na 25 (v0.38.0): o formulário cabe numa tela, o teclado divide o espaço com ele e "Preencher" não o empurra.
+- [x] ~~**Nova transação a 200% em 360 px de largura**: o teclado próprio pede rolagem, e "Salvar" continua no fim da rolagem.~~ Resolvido na 25: a 200% a folha rola com sombra e "Salvar" fica fixo no rodapé (o valor se repete acima do teclado). Segue sem teste em aparelho iOS real.
 - **Teste em aparelho iOS real**: o teclado do iOS é simulado nos testes por um `visualViewport` falso.
 
 ## 20b. Retrospectiva do mês: o que ficou de fora
@@ -270,6 +287,10 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 - Riscos: (1) mais um cron para consultar os preços; o plano Hobby da Vercel já está com 7 crons no `vercel.json`, no limite que a Vercel aceitou, então talvez seja preciso juntar a consulta num cron existente; (2) ler preço de outras lojas por scraping fere termos de uso e quebra com facilidade, então só fontes com API oficial ou preço manual; (3) o preço de um link é dado público, mas a lista de desejos é da pessoa: isolar por conta como o resto.
 
 ## Entregue
+
+### Lançamento sem rolagem (versão 0.38.0) — 20/12/2026
+
+A Nova transação cabe numa tela no celular, em dois layouts à escolha da pessoa (Ajustes › Preferências › Nova transação, `user_settings.entry_layout`): "Tudo numa tela" (padrão, com painéis Data e Mais no lugar do teclado e o botão + de "Adicionar outra") e "Duas etapas". Desktop sempre numa tela só. O detalhe do lançamento perdeu o "Editar": cada linha abre uma mini-folha, salva ao confirmar e oferece Desfazer. `ScrollShadow` em todas as folhas. Testes: unidade (`keypadFits`, `ScrollShadow`, `fieldPatch`, `moreSummary`), integração (`preferences`, `getQuickAddData`, `updateTransaction` com conta) e e2e (`lancamento-layouts`, `edicao-por-linha` e os specs de teclado, texto grande, texto, etiquetas, data do pagamento, extrato e smoke atualizados). Doc 02 §5.14, §5.21, §6.5, §6.6, §6.14 e §6.16; doc 01 `user_settings`. O que ficou: "25. Lançamento sem rolagem".
 
 ### Data do pagamento (versão 0.37.0) — 18/12/2026
 
