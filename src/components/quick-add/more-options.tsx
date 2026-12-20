@@ -20,6 +20,14 @@ const REPEAT_OPTIONS: { value: RepeatFrequency; label: string }[] = [
   { value: "yearly", label: "Todo ano" },
 ];
 
+/** Shorter names so the four options share one row in the dense panel. */
+const REPEAT_SHORT: Record<RepeatFrequency, string> = {
+  never: "Nunca",
+  weekly: "Semanal",
+  monthly: "Mensal",
+  yearly: "Anual",
+};
+
 type MoreOptionsProps = {
   draft: QuickAddDraft;
   /** Date of the entry: the repetition cannot end before it. */
@@ -33,10 +41,99 @@ type MoreOptionsProps = {
   onOpenChange: (open: boolean) => void;
 };
 
+/** The summary of what "Mais opções" holds, for its collapsed line. */
+export function moreSummary(
+  draft: QuickAddDraft,
+  tags: readonly { id: string; name: string }[],
+): string[] {
+  const installing =
+    draft.kind === "expense" && draft.installments >= MIN_INSTALLMENTS;
+  return [
+    installing ? `${draft.installments}x` : null,
+    !installing && draft.repeat !== "never"
+      ? REPEAT_OPTIONS.find((option) => option.value === draft.repeat)?.label
+      : null,
+    tagSummary(draft.tagIds, tags),
+    draft.notes.trim() ? "nota" : null,
+  ].filter((part): part is string => Boolean(part));
+}
+
+/** What "Mais opções" says when nothing is set yet. */
+export function moreHint(kind: QuickAddDraft["kind"]): string {
+  return kind === "expense"
+    ? "parcelar, repetir, etiquetas, nota"
+    : "repetir, etiquetas, nota";
+}
+
+type MoreOptionsFieldsProps = Omit<
+  MoreOptionsProps,
+  "open" | "onOpenChange"
+> & {
+  className?: string;
+  id?: string;
+  hidden?: boolean;
+  /** Tighter spacing, for the panel that takes the keypad's place. */
+  dense?: boolean;
+};
+
 /**
- * "Mais opções" of the quick-add sheet (doc 02 §6.5): Parcelar (expenses,
- * 2–72x with a preview), Repetir (weekly, monthly, yearly, optional end),
- * Etiquetas and Nota. Installments and repetition exclude each other, as on the server.
+ * The fields of "Mais opções" without a disclosure around them: Parcelar
+ * (expenses), Repetir, Etiquetas and Nota. Installments and repetition
+ * exclude each other, as on the server.
+ */
+export function MoreOptionsFields({
+  draft,
+  date,
+  amountCents,
+  tags,
+  onChange,
+  className,
+  id,
+  hidden,
+  dense = false,
+}: MoreOptionsFieldsProps) {
+  const isExpense = draft.kind === "expense";
+  const installing = isExpense && draft.installments >= MIN_INSTALLMENTS;
+  const repeating = draft.repeat !== "never";
+  return (
+    <div
+      id={id}
+      hidden={hidden}
+      className={cn("flex flex-col", dense ? "gap-3" : "gap-5", className)}
+    >
+      {isExpense ? (
+        <InstallmentsControl
+          count={draft.installments}
+          amountCents={amountCents}
+          blockedByRepeat={repeating}
+          onChange={(installments) => onChange({ installments })}
+        />
+      ) : null}
+      <RepeatControl
+        repeat={draft.repeat}
+        endOn={draft.repeatEndOn}
+        minDate={date}
+        blockedByInstallments={installing}
+        dense={dense}
+        onChange={onChange}
+      />
+      <TagPicker
+        tags={tags}
+        selected={draft.tagIds}
+        onChange={(tagIds) => onChange({ tagIds })}
+      />
+      <NotesField
+        dense={dense}
+        value={draft.notes}
+        onChange={(notes) => onChange({ notes })}
+      />
+    </div>
+  );
+}
+
+/**
+ * "Mais opções" of the quick-add sheet (doc 02 §6.5) as a disclosure: the
+ * fields of `MoreOptionsFields` under a line that sums them up.
  */
 export function MoreOptions({
   draft,
@@ -48,24 +145,8 @@ export function MoreOptions({
   onOpenChange,
 }: MoreOptionsProps) {
   const panelId = useId();
-  const isExpense = draft.kind === "expense";
-  const installing = isExpense && draft.installments >= MIN_INSTALLMENTS;
-  const repeating = draft.repeat !== "never";
-
-  const summary = [
-    installing ? `${draft.installments}x` : null,
-    !installing && repeating
-      ? REPEAT_OPTIONS.find((option) => option.value === draft.repeat)?.label
-      : null,
-    tagSummary(draft.tagIds, tags),
-    draft.notes.trim() ? "nota" : null,
-  ].filter(Boolean);
-  const hint =
-    summary.length > 0
-      ? summary.join(" · ")
-      : isExpense
-        ? "parcelar, repetir, etiquetas, nota"
-        : "repetir, etiquetas, nota";
+  const summary = moreSummary(draft, tags);
+  const hint = summary.length > 0 ? summary.join(" · ") : moreHint(draft.kind);
 
   return (
     <div className="flex flex-col">
@@ -86,36 +167,16 @@ export function MoreOptions({
           )}
         />
       </button>
-      <div
+      <MoreOptionsFields
         id={panelId}
         hidden={!open}
-        className="mt-1 flex flex-col gap-5 rounded-card bg-surface-2/60 p-4"
-      >
-        {isExpense ? (
-          <InstallmentsControl
-            count={draft.installments}
-            amountCents={amountCents}
-            blockedByRepeat={repeating}
-            onChange={(installments) => onChange({ installments })}
-          />
-        ) : null}
-        <RepeatControl
-          repeat={draft.repeat}
-          endOn={draft.repeatEndOn}
-          minDate={date}
-          blockedByInstallments={installing}
-          onChange={onChange}
-        />
-        <TagPicker
-          tags={tags}
-          selected={draft.tagIds}
-          onChange={(tagIds) => onChange({ tagIds })}
-        />
-        <NotesField
-          value={draft.notes}
-          onChange={(notes) => onChange({ notes })}
-        />
-      </div>
+        draft={draft}
+        date={date}
+        amountCents={amountCents}
+        tags={tags}
+        onChange={onChange}
+        className="mt-1 rounded-card bg-surface-2/60 p-4"
+      />
     </div>
   );
 }
@@ -247,12 +308,14 @@ function RepeatControl({
   endOn,
   minDate,
   blockedByInstallments,
+  dense,
   onChange,
 }: {
   repeat: RepeatFrequency;
   endOn: string | null;
   minDate: string;
   blockedByInstallments: boolean;
+  dense: boolean;
   onChange: (patch: Partial<QuickAddDraft>) => void;
 }) {
   const hintId = useId();
@@ -261,7 +324,7 @@ function RepeatControl({
       <legend className="mb-2 text-callout font-semibold text-fg">
         Repetir
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={cn("flex flex-wrap", dense ? "gap-1.5" : "gap-2")}>
         {REPEAT_OPTIONS.map((option) => {
           const selected = option.value === repeat;
           return (
@@ -279,7 +342,7 @@ function RepeatControl({
                 })
               }
             >
-              {option.label}
+              {dense ? REPEAT_SHORT[option.value] : option.label}
             </ChoiceChip>
           );
         })}
@@ -324,9 +387,11 @@ function RepeatControl({
 function NotesField({
   value,
   onChange,
+  dense,
 }: {
   value: string;
   onChange: (value: string) => void;
+  dense: boolean;
 }) {
   return (
     <label className="flex flex-col gap-1.5">
@@ -335,9 +400,12 @@ function NotesField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         maxLength={500}
-        rows={2}
+        rows={dense ? 1 : 2}
         placeholder="Detalhes, para lembrar depois"
-        className="min-h-20 w-full resize-y rounded-control border border-border-strong bg-surface px-3.5 py-3 text-input text-fg outline-none placeholder:text-fg-3 focus-visible:border-primary focus-visible:shadow-[inset_0_0_0_1px_var(--primary)]"
+        className={cn(
+          "w-full resize-y rounded-control border border-border-strong bg-surface px-3.5 py-3 text-input text-fg outline-none placeholder:text-fg-3 focus-visible:border-primary focus-visible:shadow-[inset_0_0_0_1px_var(--primary)]",
+          dense ? "min-h-14" : "min-h-20",
+        )}
       />
     </label>
   );

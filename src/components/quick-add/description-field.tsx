@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import {
   type KeyboardEvent,
+  type ReactNode,
   type Ref,
   useEffect,
   useId,
@@ -37,6 +38,8 @@ type DescriptionFieldProps = {
   /** Tells the sheet whether Esc should close the list instead of the sheet. */
   onListOpenChange: (open: boolean) => void;
   categories: QuickAddCategory[];
+  /** A button inside the field, on the right (the ✦ of the text entry). */
+  trailing?: ReactNode;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -53,6 +56,7 @@ export function DescriptionField({
   onSubmit,
   onListOpenChange,
   categories,
+  trailing,
   ref,
 }: DescriptionFieldProps) {
   const listId = useId();
@@ -141,11 +145,12 @@ export function DescriptionField({
   const showList = open && canSuggest && suggestions.length > 0;
 
   return (
-    <div>
+    <div className="relative">
       <label
         className={cn(
           "flex h-12 items-center gap-2.5 rounded-control border border-border-strong bg-surface px-3.5",
           "focus-within:border-primary focus-within:shadow-[inset_0_0_0_1px_var(--primary)]",
+          trailing && "pr-12",
         )}
       >
         <Pencil aria-hidden="true" className="size-4.5 shrink-0 text-fg-3" />
@@ -172,6 +177,11 @@ export function DescriptionField({
           className="h-11 min-w-0 flex-1 bg-transparent text-input text-fg outline-none placeholder:text-fg-3"
         />
       </label>
+      {trailing ? (
+        <div className="absolute top-0.5 right-0.5 flex h-11 items-center">
+          {trailing}
+        </div>
+      ) : null}
       {showList ? (
         <div
           id={listId}

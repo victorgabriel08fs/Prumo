@@ -1,4 +1,5 @@
 import type { CardCycle } from "@/lib/finance";
+import type { EntryLayout } from "@/server/db/schema/enums";
 
 /** An account as the quick-add pickers show it. */
 export type QuickAddAccount = {
@@ -41,4 +42,6 @@ export type QuickAddSheetData = {
   tags: { id: string; name: string }[];
   /** Flag `lancamento_por_texto`: the "Escrever o lançamento" field shows. */
   textEntry: boolean;
+  /** Layout of the sheet the person chose in Preferências. */
+  entryLayout: EntryLayout;
 };
