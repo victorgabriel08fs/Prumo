@@ -191,12 +191,10 @@ test("parcela: a data vale só para ela e a descrição pergunta o escopo", asyn
   await expect(
     field.getByRole("button", { name: "Todas as parcelas" }),
   ).toBeVisible();
-  // "Cancelar" goes back to the field. (It comes back with the original
-  // text, not what was typed: reported to dev as a small UX bug.)
+  // "Cancelar" goes back to the field, with what was typed.
   await field.getByRole("button", { name: "Cancelar" }).click();
   const again = field.getByRole("textbox", { name: "Descrição" });
-  await expect(again).toBeVisible();
-  await again.fill(`${INSTALLED} novo`);
+  await expect(again).toHaveValue(`${INSTALLED} novo`);
   await field.getByRole("button", { name: "Salvar descrição" }).click();
   await field.getByRole("button", { name: "Todas as parcelas" }).click();
   await expect(field).toBeHidden({ timeout: 15_000 });

@@ -50,6 +50,8 @@ export function useTransactionFieldEdit({
     patch: TransactionPatch;
   } | null>(null);
   const busy = useRef(false);
+  // What the editor held when it asked the scope (see `useKept`).
+  const kept = useRef(new Map<string, unknown>()).current;
 
   /** Why a series edit can only apply to this entry, for the editor's hint. */
   function lockFor(field: EditField, changed: boolean): string | null {
@@ -139,6 +141,7 @@ export function useTransactionFieldEdit({
   }
 
   return {
+    kept,
     pending,
     error,
     clearError: () => setError(null),

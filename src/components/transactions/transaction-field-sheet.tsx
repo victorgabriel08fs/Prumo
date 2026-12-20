@@ -155,6 +155,25 @@ function FieldSession({
 }
 
 type FieldEditApi = ReturnType<typeof useTransactionFieldEdit>;
+
+/**
+ * State of an editor that survives the scope question: asking replaces the
+ * editor, and "Cancelar" must bring back what was typed, not the original.
+ */
+function useKept<T>(edit: FieldEditApi, key: string, initial: T | (() => T)) {
+  const [value, set] = useState<T>(() =>
+    edit.kept.has(key)
+      ? (edit.kept.get(key) as T)
+      : typeof initial === "function"
+        ? (initial as () => T)()
+        : initial,
+  );
+  const setKept = (next: T) => {
+    edit.kept.set(key, next);
+    set(next);
+  };
+  return [value, setKept] as const;
+}
 type EditorProps = { item: StatementItem; title: string; edit: FieldEditApi };
 
 function ScopeQuestion({ item, title, edit }: EditorProps) {
@@ -222,7 +241,9 @@ const INVALID_AMOUNT = "Digite um valor válido, como 64,50";
 
 function PhoneAmountEditor({ item, title, edit }: EditorProps) {
   const messageId = useId();
-  const [expression, setExpression] = useState(
+  const [expression, setExpression] = useKept(
+    edit,
+    "expression",
     centsToExpression(Math.abs(item.amountCents)),
   );
   const [error, setError] = useState<string | null>(null);
@@ -313,7 +334,11 @@ function PhoneAmountEditor({ item, title, edit }: EditorProps) {
 
 function DesktopAmountEditor({ item, title, edit }: EditorProps) {
   const ids = useId();
-  const [text, setText] = useState(formatCents(Math.abs(item.amountCents)));
+  const [text, setText] = useKept(
+    edit,
+    "text",
+    formatCents(Math.abs(item.amountCents)),
+  );
   const [error, setError] = useState<string | null>(null);
   const cents = parseBRLToCents(text);
   const changed = cents !== null && cents !== Math.abs(item.amountCents);
@@ -387,7 +412,9 @@ function TextEditor({
 }: EditorProps & { kind: "description" | "notes" }) {
   const ids = useId();
   const notes = kind === "notes";
-  const [value, setValue] = useState(
+  const [value, setValue] = useKept(
+    edit,
+    "value",
     notes ? (item.notes ?? "") : item.description,
   );
   const [error, setError] = useState<string | null>(null);
@@ -499,7 +526,7 @@ function DateEditor({
   today,
 }: EditorProps & { today: string }) {
   const ids = useId();
-  const [date, setDate] = useState(item.occurredOn);
+  const [date, setDate] = useKept(edit, "date", item.occurredOn);
   // A contribution to a goal left the account on its day: it stops at today.
   const max = item.kind === "adjustment" && item.goalId ? today : undefined;
   const yesterday = iso(addDays(parse(today), -1));
@@ -547,7 +574,9 @@ function TagsEditor({
   tags,
 }: EditorProps & { tags: TagItem[] }) {
   const ids = useId();
-  const [selected, setSelected] = useState(() => item.tags.map((t) => t.id));
+  const [selected, setSelected] = useKept(edit, "selected", () =>
+    item.tags.map((t) => t.id),
+  );
   // Active tags plus the archived ones the entry already has.
   const options = [
     ...tags.filter((tag) => !tag.archived),
