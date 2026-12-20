@@ -7,7 +7,11 @@ import {
   isSpendableType,
 } from "@/lib/finance";
 import { db } from "@/server/db/client";
-import { transactions } from "@/server/db/schema";
+import {
+  type EntryLayout,
+  transactions,
+  userSettings,
+} from "@/server/db/schema";
 import { type CategoryItem, categoriesByUse } from "./categories";
 import type { UserContext } from "./context";
 import { accountOptionsOf } from "./request-reads";
@@ -32,29 +36,42 @@ export type QuickAddData = {
   lastAccountId: string | null;
   /** Active tags, in name order. */
   tags: { id: string; name: string }[];
+  /** Layout the person chose for the sheet (Preferências). */
+  entryLayout: EntryLayout;
 };
 
 export async function getQuickAddData(ctx: UserContext): Promise<QuickAddData> {
   const since = iso(addDays(ctx.today, -90));
-  const [accounts, expenseCategories, incomeCategories, [last], tags] =
-    await Promise.all([
-      accountOptionsOf(ctx),
-      categoriesByUse(ctx.userId, "expense", since),
-      categoriesByUse(ctx.userId, "income", since),
-      db
-        .select({ accountId: transactions.accountId })
-        .from(transactions)
-        .where(
-          and(
-            eq(transactions.userId, ctx.userId),
-            isNull(transactions.deletedAt),
-            eq(transactions.kind, "expense"),
-          ),
-        )
-        .orderBy(desc(transactions.createdAt))
-        .limit(1),
-      listTags(ctx.userId),
-    ]);
+  const [
+    accounts,
+    expenseCategories,
+    incomeCategories,
+    [last],
+    tags,
+    [settings],
+  ] = await Promise.all([
+    accountOptionsOf(ctx),
+    categoriesByUse(ctx.userId, "expense", since),
+    categoriesByUse(ctx.userId, "income", since),
+    db
+      .select({ accountId: transactions.accountId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, ctx.userId),
+          isNull(transactions.deletedAt),
+          eq(transactions.kind, "expense"),
+        ),
+      )
+      .orderBy(desc(transactions.createdAt))
+      .limit(1),
+    listTags(ctx.userId),
+    db
+      .select({ entryLayout: userSettings.entryLayout })
+      .from(userSettings)
+      .where(eq(userSettings.userId, ctx.userId))
+      .limit(1),
+  ]);
   return {
     today: ctx.todayIso,
     yesterday: iso(addDays(ctx.today, -1)),
@@ -80,5 +97,6 @@ export async function getQuickAddData(ctx: UserContext): Promise<QuickAddData> {
         : (accounts.find((account) => isSpendableType(account.type))?.id ??
           null),
     tags: tags.map(({ id, name }) => ({ id, name })),
+    entryLayout: settings?.entryLayout ?? "compact",
   };
 }

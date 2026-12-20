@@ -4,9 +4,10 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { MAX_HIDDEN_ACCOUNTS } from "@/lib/home/block-settings";
 import { MOVABLE_HOME_BLOCK_IDS } from "@/lib/home/blocks";
-import { THEMES } from "@/server/db/schema";
+import { ENTRY_LAYOUTS, THEMES } from "@/server/db/schema";
 import {
   setDailySpendHidden,
+  setEntryLayout,
   setHomeLayout,
   setThemePreference,
 } from "@/server/domain/preferences";
@@ -22,6 +23,17 @@ export const setThemeAction = authAction
   .inputSchema(z.object({ theme: z.enum(THEMES) }))
   .action(async ({ parsedInput: { theme }, ctx: { user } }) => {
     await setThemePreference(user.id, theme);
+    refresh();
+  });
+
+/**
+ * Layout of the Nova transação chosen in Preferências (doc 02 §6.5): the sheet
+ * reads it with its data on every request, so `refresh()` is all it takes.
+ */
+export const setEntryLayoutAction = authAction
+  .inputSchema(z.object({ layout: z.enum(ENTRY_LAYOUTS) }))
+  .action(async ({ parsedInput: { layout }, ctx: { user } }) => {
+    await setEntryLayout(user.id, layout);
     refresh();
   });
 

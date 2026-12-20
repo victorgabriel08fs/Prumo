@@ -10,7 +10,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { createdAt, oneOf, timestamptz, updatedAt } from "./columns";
-import { REPORT_BASES, THEMES } from "./enums";
+import { ENTRY_LAYOUTS, REPORT_BASES, THEMES } from "./enums";
 
 /**
  * The blocks of the Início a person chose (src/lib/home/layout.ts): the
@@ -52,6 +52,10 @@ export const userSettings = pgTable(
     monthStartDay: smallint("month_start_day").notNull().default(1),
     // The app is dark by default (doc 02 §3.11); see src/lib/theme.ts.
     theme: text("theme", { enum: THEMES }).notNull().default("dark"),
+    // "Tudo numa tela" (compact) or "Duas etapas" (steps), doc 02 §6.5.
+    entryLayout: text("entry_layout", { enum: ENTRY_LAYOUTS })
+      .notNull()
+      .default("compact"),
     privacyModeDefault: boolean("privacy_mode_default")
       .notNull()
       .default(false),
@@ -81,6 +85,10 @@ export const userSettings = pgTable(
       sql`${t.monthStartDay} between 1 and 28`,
     ),
     check("user_settings_theme_check", oneOf(t.theme, THEMES)),
+    check(
+      "user_settings_entry_layout_check",
+      oneOf(t.entryLayout, ENTRY_LAYOUTS),
+    ),
     check(
       "user_settings_report_basis_check",
       oneOf(t.reportBasis, REPORT_BASES),

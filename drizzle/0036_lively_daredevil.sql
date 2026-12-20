@@ -1,0 +1,2 @@
+ALTER TABLE "user_settings" ADD COLUMN "entry_layout" text DEFAULT 'compact' NOT NULL;--> statement-breakpoint
+ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_entry_layout_check" CHECK ("user_settings"."entry_layout" in ('compact', 'steps'));

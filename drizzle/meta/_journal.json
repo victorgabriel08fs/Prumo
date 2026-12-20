@@ -253,6 +253,13 @@
       "when": 1797285311628,
       "tag": "0035_veiculos_leituras",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797777236340,
+      "tag": "0036_lively_daredevil",
+      "breakpoints": true
     }
   ]
 }
