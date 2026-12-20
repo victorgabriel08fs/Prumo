@@ -26,10 +26,13 @@ async function reviewTips(page: Page) {
   // may come up over the button, and under load it can land after the click
   // started: let it settle, and dismiss it, before clicking.
   await page.waitForTimeout(BALLOON_DELAY_MS);
-  if ((await page.getByRole("dialog").count()) > 0) {
+  // Dismissing one balloon can bring up the next one of the screen.
+  for (let tries = 0; tries < 3; tries++) {
+    if ((await page.getByRole("dialog").count()) === 0) break;
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.waitForTimeout(BALLOON_DELAY_MS);
   }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: /^Rever dicas/ }).click();
   await expect(page).toHaveURL(/\/inicio$/, { timeout: 30_000 });
 }

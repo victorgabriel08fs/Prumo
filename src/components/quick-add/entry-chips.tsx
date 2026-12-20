@@ -21,6 +21,8 @@ type DateChipsProps = {
   yesterday: string;
   /** null = today. */
   onChange: (date: string | null) => void;
+  /** Latest date the picker accepts (a goal contribution stops at today). */
+  max?: string;
 };
 
 /** "Hoje", "Ontem" and a native date picker for any other day (§6.5). */
@@ -29,6 +31,7 @@ export function DateChips({
   today,
   yesterday,
   onChange,
+  max,
 }: DateChipsProps) {
   const other = date !== today && date !== yesterday;
 
@@ -71,6 +74,7 @@ export function DateChips({
           type="date"
           aria-label="Escolher outra data"
           value={date}
+          max={max}
           onClick={openPicker}
           onChange={(event) => {
             const value = event.target.value;

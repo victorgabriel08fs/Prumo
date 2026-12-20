@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { keyboardInset, keypadFits } from "./viewport-inset";
+import { keyboardInset, keypadFits, MIN_KEYPAD } from "./viewport-inset";
 
 describe("keyboardInset", () => {
   const base = {
@@ -100,6 +100,18 @@ describe("keypadFits", () => {
           if (before) expect(after).toBe(true);
         },
       ),
+    );
+  });
+
+  it("reserva o teclado mínimo (4 × 44 + 3 × 6 px) além do meio", () => {
+    expect(MIN_KEYPAD).toBe(194);
+    const layout = { ...sizes, minMiddle: 0, minKeypad: MIN_KEYPAD };
+    const exact = layout.header + layout.top + layout.footer + MIN_KEYPAD;
+    expect(keypadFits({ ...layout, panel: exact, wasFitting: false })).toBe(
+      true,
+    );
+    expect(keypadFits({ ...layout, panel: exact - 9, wasFitting: true })).toBe(
+      false,
     );
   });
 });

@@ -32,6 +32,11 @@ type AmountDisplayProps = {
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
   ref?: Ref<HTMLDivElement>;
   messageId: string;
+  /**
+   * Short screens: a 44 px figure, and the expression line shares the single
+   * line under it with the hint (the error wins, then the operation).
+   */
+  compact?: boolean;
 };
 
 /**
@@ -51,6 +56,7 @@ export function AmountDisplay({
   onKeyDown,
   ref,
   messageId,
+  compact = false,
 }: AmountDisplayProps) {
   const [scope, animate] = useAnimate<HTMLDivElement>();
   const reduceMotion = useReducedMotion();
@@ -76,18 +82,22 @@ export function AmountDisplay({
   const size =
     value.length > 13
       ? "text-[1.75rem] leading-9"
-      : value.length > 10
+      : value.length > 10 || compact
         ? "text-[2.25rem] leading-11"
         : "text-amount";
+  const operation = compact && hasOperator(expression);
+  const showLine = operation && messageTone !== "error";
 
   return (
     <div className="flex flex-col items-center">
-      <p
-        aria-hidden="true"
-        className="h-5 max-w-full truncate text-callout font-semibold text-fg-3 tabular-nums"
-      >
-        {line}
-      </p>
+      {compact ? null : (
+        <p
+          aria-hidden="true"
+          className="h-5 max-w-full truncate text-callout font-semibold text-fg-3 tabular-nums"
+        >
+          {line}
+        </p>
+      )}
       <div ref={scope} className="flex max-w-full justify-center">
         {/* biome-ignore lint/a11y/useSemanticElements: a calculator display, not a native field — the keypad and keyboard handler edit it */}
         <div
@@ -101,7 +111,8 @@ export function AmountDisplay({
           onFocus={onActivate}
           onKeyDown={onKeyDown}
           className={cn(
-            "flex min-h-14 max-w-full cursor-text items-center justify-center rounded-control px-3 outline-none",
+            "flex max-w-full cursor-text items-center justify-center rounded-control px-3 outline-none",
+            compact ? "min-h-11" : "min-h-14",
             "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus",
             empty ? "text-fg-3" : KIND_TONE[kind],
           )}
@@ -116,7 +127,7 @@ export function AmountDisplay({
               {value}
             </span>
           </span>
-          <Caret visible={active} />
+          <Caret visible={active} compact={compact} />
           <span className="sr-only" aria-live="polite">
             {spoken}
           </span>
@@ -125,23 +136,28 @@ export function AmountDisplay({
       <p
         id={messageId}
         className={cn(
-          "h-4.5 text-caption font-semibold",
+          "max-w-full truncate text-caption font-semibold",
+          compact ? "h-4" : "h-4.5",
           messageTone === "error" ? "text-danger" : "text-fg-3",
+          showLine && "tabular-nums",
         )}
       >
-        {message}
+        {showLine ? line : message}
       </p>
     </div>
   );
 }
 
-function Caret({ visible }: { visible: boolean }) {
+function Caret({ visible, compact }: { visible: boolean; compact: boolean }) {
   const reduceMotion = useReducedMotion();
   if (!visible) return <span aria-hidden="true" className="ml-1 w-0.5" />;
   return (
     <m.span
       aria-hidden="true"
-      className="ml-1 h-10 w-0.5 rounded-full bg-primary"
+      className={cn(
+        "ml-1 w-0.5 rounded-full bg-primary",
+        compact ? "h-8" : "h-10",
+      )}
       animate={reduceMotion ? undefined : { opacity: [1, 1, 0, 0] }}
       transition={{
         duration: 1,

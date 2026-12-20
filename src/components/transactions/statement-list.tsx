@@ -17,6 +17,7 @@ import { DayMood } from "@/components/assistant/day-mood";
 import { DayHeader } from "@/components/finance/day-header";
 import { TransactionRow } from "@/components/finance/transaction-row";
 import { QuickAddButton } from "@/components/quick-add/quick-add-trigger";
+import type { QuickAddAccount } from "@/components/quick-add/types";
 import { Button } from "@/components/ui/button";
 import { toastWithUndo } from "@/components/ui/toast";
 import { dayHeaderLabel, relativeDayLabel } from "@/lib/format/date";
@@ -65,6 +66,8 @@ type StatementListProps = {
   categories: FilterCategory[];
   /** Every tag of the person (archived ones too), for the edit form. */
   tags?: TagItem[];
+  /** The person's active accounts, for changing an entry's account. */
+  accounts?: QuickAddAccount[];
   /** The groups to divide an expense in; null with financas_compartilhadas off. */
   sharing?: ShareTarget[] | null;
   /**
@@ -106,6 +109,7 @@ export function StatementList({
   query,
   categories,
   tags = [],
+  accounts = [],
   sharing = null,
   moods = null,
 }: StatementListProps) {
@@ -231,6 +235,7 @@ export function StatementList({
       today={today}
       categories={categories}
       tags={tags}
+      accounts={accounts}
       onSetPaid={setPaid}
       onDelete={remove}
       returnFocusRef={returnFocus}

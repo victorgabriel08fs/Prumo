@@ -14,6 +14,7 @@ import {
 import { DEFAULT_THEME } from "@/lib/theme";
 import { db, type Executor } from "@/server/db/client";
 import {
+  type EntryLayout,
   finAccounts,
   type StoredHomeBlockSettings,
   type StoredHomeLayout,
@@ -78,6 +79,34 @@ export async function setThemePreference(
     .onConflictDoUpdate({
       target: userSettings.userId,
       set: { theme, updatedAt: new Date() },
+    });
+}
+
+/** Layout of the Nova transação (doc 02 §6.5); "compact" without a row. */
+export async function getEntryLayout(
+  userId: string,
+  executor: Executor = db,
+): Promise<EntryLayout> {
+  const [row] = await executor
+    .select({ entryLayout: userSettings.entryLayout })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId))
+    .limit(1);
+  return row?.entryLayout ?? "compact";
+}
+
+/** Saves the layout of the Nova transação on the account (upsert). */
+export async function setEntryLayout(
+  userId: string,
+  entryLayout: EntryLayout,
+  executor: Executor = db,
+): Promise<void> {
+  await executor
+    .insert(userSettings)
+    .values({ userId, entryLayout })
+    .onConflictDoUpdate({
+      target: userSettings.userId,
+      set: { entryLayout, updatedAt: new Date() },
     });
 }
 

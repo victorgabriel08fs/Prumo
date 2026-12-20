@@ -25,6 +25,11 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./icon-button";
+import {
+  ScrollShadow,
+  ScrollShadowOverlay,
+  useScrollEdges,
+} from "./scroll-shadow";
 import { titleFit } from "./title-fit";
 import { useBackToClose } from "./use-back-to-close";
 import { useKeyboardInset } from "./use-keyboard-inset";
@@ -215,6 +220,16 @@ type SheetContentProps = Omit<
    * changed.
    */
   focusTitle?: boolean;
+  /**
+   * Soft shadows on the edges of what scrolls (the body, or the whole panel),
+   * only where there is more to see. False for a sheet that manages its own.
+   */
+  scrollShadow?: boolean;
+  /**
+   * Tighter header and footer on a phone (about 30 px back), for a sheet that
+   * must fit a 640 px screen without scrolling. Dialogs keep their padding.
+   */
+  dense?: boolean;
 };
 
 /** Phone sheets follow the finger; from md up they are dialogs. */
@@ -297,6 +312,8 @@ export function SheetContent({
   stickyFooter = false,
   flowFooter = false,
   focusTitle = false,
+  scrollShadow = true,
+  dense = false,
   onOpenAutoFocus,
   onCloseAutoFocus,
   onPointerDownOutside,
@@ -314,6 +331,8 @@ export function SheetContent({
   useKeyboardInset(contentEl);
   const fit = typeof title === "string" ? titleFit(title, "title-2") : null;
   const panelRef = useRef<HTMLDivElement>(null);
+  const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
+  const panelEdges = useScrollEdges(flow && scrollShadow ? panelEl : null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dragControls = useDragControls();
   const y = useMotionValue(0);
@@ -323,6 +342,8 @@ export function SheetContent({
     if (pinned && panelRef.current) panelRef.current.scrollTop = 0;
   }, [pinned]);
 
+  // The region (and with it the footer element) is rebuilt when this changes.
+  const regionMode = together ? (flow ? "flow" : "scroll") : "body";
   // Height of the sticky footer, for the 24px a focused field keeps above it.
   const hasFooter = footer !== undefined && footer !== null;
   // A full-height panel under 32rem (in the page's rem: large text counts)
@@ -331,6 +352,7 @@ export function SheetContent({
   const [footerTooTall, setFooterTooTall] = useState(false);
   const scrollsFooter =
     !pinned && shortPanel && !(stickyFooter && !footerTooTall);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: regionMode rebuilds the footer element, so the observer must be re-attached
   useLayoutEffect(() => {
     if (!contentEl || !hasFooter) return;
     const footerEl = contentEl.querySelector<HTMLElement>(
@@ -359,7 +381,12 @@ export function SheetContent({
       observer.disconnect();
       contentEl.style.removeProperty("--sheet-footer-h");
     };
-  }, [contentEl, hasFooter]);
+  }, [contentEl, hasFooter, regionMode]);
+
+  // A footer stuck over the content: the bottom shadow sits above it.
+  const footerStuck =
+    hasFooter && together && !(fullHeight ? scrollsFooter : flow);
+  const endInset = footerStuck ? "var(--sheet-footer-h,0px)" : undefined;
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || window.matchMedia(DIALOG_QUERY).matches) return;
@@ -413,123 +440,189 @@ export function SheetContent({
         )}
         {...props}
       >
-        <m.div
-          ref={panelRef}
-          data-slot="sheet-panel"
-          drag="y"
-          dragControls={dragControls}
-          dragListener={false}
-          dragConstraints={{ top: 0 }}
-          dragElastic={0}
-          dragMomentum={false}
-          onDragEnd={endDrag}
-          style={{ y }}
-          className={cn(
-            "flex min-h-0 flex-1 flex-col rounded-t-sheet bg-surface text-fg shadow-sheet md:rounded-card md:shadow-dialog",
-            fullHeight &&
-              "max-md:[container-name:sheet] max-md:[container-type:size]",
-            flow &&
-              "scroll-pt-6 scroll-pb-[calc(var(--sheet-footer-h,0px)+1.5rem)] overflow-y-auto overscroll-contain [overflow-anchor:none]",
-          )}
-        >
-          {/* Drag-to-close is a pointer shortcut; the close button and Esc do the same. */}
-          <div
-            data-slot="sheet-header"
-            onPointerDown={startDrag}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <m.div
+            ref={(element) => {
+              panelRef.current = element;
+              setPanelEl(element);
+            }}
+            data-slot="sheet-panel"
+            drag="y"
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0 }}
+            dragElastic={0}
+            dragMomentum={false}
+            onDragEnd={endDrag}
+            style={{ y }}
             className={cn(
-              "shrink-0 select-none md:touch-auto",
-              flow ? "touch-auto" : "touch-none",
+              "flex min-h-0 flex-1 flex-col rounded-t-sheet bg-surface text-fg shadow-sheet md:rounded-card md:shadow-dialog",
+              fullHeight &&
+                "max-md:[container-name:sheet] max-md:[container-type:size]",
+              flow &&
+                "scroll-pt-6 scroll-pb-[calc(var(--sheet-footer-h,0px)+1.5rem)] overflow-y-auto overscroll-contain [overflow-anchor:none]",
             )}
           >
+            {/* Drag-to-close is a pointer shortcut; the close button and Esc do the same. */}
             <div
-              aria-hidden="true"
-              className="mx-auto mt-2 h-1 w-9 rounded-full bg-border-strong/50 md:hidden"
-            />
-            <div className="flex items-start gap-2 pt-3 pr-2 pb-2 pl-5 md:pt-4">
-              <div className="@container min-w-0 flex-1 pt-2">
-                <Dialog.Title
-                  ref={titleRef}
-                  tabIndex={focusTitle ? -1 : undefined}
-                  className={cn(
-                    "text-title-2 text-fg",
-                    focusTitle && "outline-none",
-                    fit?.className,
-                  )}
-                  style={fit?.style}
-                >
-                  {title}
-                </Dialog.Title>
-                {description ? (
-                  <Dialog.Description className="mt-1 text-callout [overflow-wrap:anywhere] text-fg-2">
-                    {description}
-                  </Dialog.Description>
-                ) : null}
-              </div>
-              <Dialog.Close asChild>
-                <IconButton label="Fechar">
-                  <X />
-                </IconButton>
-              </Dialog.Close>
-            </div>
-          </div>
-          {hasTop ? (
-            <div
-              ref={topRef}
-              data-slot="sheet-top"
-              className={cn("shrink-0 px-5 pt-2", topClassName)}
-            >
-              {top}
-            </div>
-          ) : null}
-          <div
-            data-slot={together ? "sheet-scroll" : undefined}
-            tabIndex={together && !flow ? 0 : undefined}
-            className={
-              together && !flow
-                ? "flex min-h-0 flex-1 scroll-pt-6 scroll-pb-[calc(var(--sheet-footer-h,0px)+1.5rem)] flex-col overflow-y-auto overscroll-contain"
-                : "contents"
-            }
-          >
-            <div
-              data-slot="sheet-body"
-              tabIndex={together ? undefined : 0}
+              data-slot="sheet-header"
+              onPointerDown={startDrag}
               className={cn(
+                "shrink-0 select-none md:touch-auto",
+                flow ? "touch-auto" : "touch-none",
+              )}
+            >
+              <div
+                aria-hidden="true"
+                className="mx-auto mt-2 h-1 w-9 rounded-full bg-border-strong/50 md:hidden"
+              />
+              <div
+                className={cn(
+                  "flex items-start gap-2 pr-2 pl-5 md:pt-4 md:pb-2",
+                  dense ? "pt-0.5 pb-0" : "pt-3 pb-2",
+                )}
+              >
+                <div className="@container min-w-0 flex-1 pt-2">
+                  <Dialog.Title
+                    ref={titleRef}
+                    tabIndex={focusTitle ? -1 : undefined}
+                    className={cn(
+                      "text-title-2 text-fg",
+                      focusTitle && "outline-none",
+                      fit?.className,
+                    )}
+                    style={fit?.style}
+                  >
+                    {title}
+                  </Dialog.Title>
+                  {description ? (
+                    <Dialog.Description className="mt-1 text-callout [overflow-wrap:anywhere] text-fg-2">
+                      {description}
+                    </Dialog.Description>
+                  ) : null}
+                </div>
+                <Dialog.Close asChild>
+                  <IconButton label="Fechar">
+                    <X />
+                  </IconButton>
+                </Dialog.Close>
+              </div>
+            </div>
+            {hasTop ? (
+              <div
+                ref={topRef}
+                data-slot="sheet-top"
+                className={cn("shrink-0 px-5 pt-2", topClassName)}
+              >
+                {top}
+              </div>
+            ) : null}
+            <ScrollRegion
+              mode={regionMode}
+              shadow={scrollShadow}
+              endInset={endInset}
+              bodyClassName={cn(
                 "@container px-5 pt-2",
-                together
-                  ? "flex-1"
-                  : "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+                together ? "flex-1" : "min-h-0 flex-1",
                 footer
                   ? "pb-4"
                   : "pb-[max(1.5rem,env(safe-area-inset-bottom))]",
                 bodyClassName,
               )}
+              body={children}
             >
-              {children}
-            </div>
-            {footer ? (
-              <div
-                data-slot="sheet-footer"
-                className={cn(
-                  "flex flex-col gap-2 border-t border-border px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] group-data-[keyboard]/sheet-content:pb-4 md:pb-5",
-                  together
-                    ? cn(
-                        "sticky bottom-0 mt-auto bg-surface",
-                        // Fade above a footer that stays over the content.
-                        !(fullHeight ? scrollsFooter : flow) &&
-                          "before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-linear-to-t before:from-surface before:to-transparent",
-                        fullHeight
-                          ? scrollsFooter && "static"
-                          : flow && "static",
-                      )
-                    : "shrink-0",
-                )}
-              >
-                {footer}
-              </div>
-            ) : null}
-          </div>
-        </m.div>
+              {footer ? (
+                <div
+                  data-slot="sheet-footer"
+                  className={cn(
+                    "flex flex-col gap-2 border-t border-border px-5 group-data-[keyboard]/sheet-content:pb-4 md:rounded-b-card md:pb-5",
+                    dense
+                      ? "pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                      : "pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]",
+                    together
+                      ? cn(
+                          "sticky bottom-0 mt-auto bg-surface",
+                          fullHeight
+                            ? scrollsFooter && "static"
+                            : flow && "static",
+                        )
+                      : "shrink-0",
+                  )}
+                >
+                  {footer}
+                </div>
+              ) : null}
+            </ScrollRegion>
+          </m.div>
+          {flow && scrollShadow ? (
+            <ScrollShadowOverlay edges={panelEdges} endInset={endInset} />
+          ) : null}
+        </div>
       </Dialog.Content>
     </Dialog.Portal>
+  );
+}
+
+/**
+ * Body (and footer) of a sheet. `body`: the body scrolls on its own; `scroll`:
+ * body and footer scroll together inside this region; `flow`: the whole panel
+ * scrolls, so this is only a wrapper. The shadows sit on the scrolling edges.
+ */
+function ScrollRegion({
+  mode,
+  shadow,
+  endInset,
+  bodyClassName,
+  body,
+  children,
+}: {
+  mode: "body" | "scroll" | "flow";
+  shadow: boolean;
+  endInset?: string;
+  bodyClassName: string;
+  body: ReactNode;
+  children?: ReactNode;
+}) {
+  if (mode === "body") {
+    return (
+      <>
+        <ScrollShadow
+          shadow={shadow}
+          data-slot="sheet-body"
+          tabIndex={0}
+          frameClassName="flex-1"
+          className={bodyClassName}
+        >
+          {body}
+        </ScrollShadow>
+        {children}
+      </>
+    );
+  }
+  const bodyEl = (
+    <div data-slot="sheet-body" className={bodyClassName}>
+      {body}
+    </div>
+  );
+  if (mode === "flow") {
+    return (
+      <div className="contents">
+        {bodyEl}
+        {children}
+      </div>
+    );
+  }
+  return (
+    <ScrollShadow
+      shadow={shadow}
+      data-slot="sheet-scroll"
+      tabIndex={0}
+      frameClassName="flex-1"
+      className="flex scroll-pt-6 scroll-pb-[calc(var(--sheet-footer-h,0px)+1.5rem)] flex-col"
+      endInset={endInset}
+    >
+      {bodyEl}
+      {children}
+    </ScrollShadow>
   );
 }

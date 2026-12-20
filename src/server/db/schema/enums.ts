@@ -60,6 +60,10 @@ export type RecurrenceKind = (typeof RECURRENCE_KINDS)[number];
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 
+/** Layout of the Nova transação (doc 02 §6.5): one screen, or two steps. */
+export const ENTRY_LAYOUTS = ["compact", "steps"] as const;
+export type EntryLayout = (typeof ENTRY_LAYOUTS)[number];
+
 export const REPORT_BASES = ["accrual", "cash"] as const;
 export type ReportBasis = (typeof REPORT_BASES)[number];
 

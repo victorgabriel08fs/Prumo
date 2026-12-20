@@ -587,13 +587,15 @@ test("a Padaria arquivada filtra pela folha e pela URL, com o nome inteiro no ch
   await statementRows(page).first().click();
   const detail = page.getByRole("dialog", { name: "Padaria" });
   await expect(detail.getByText("Mercado › Padaria (arquivada)")).toBeVisible();
-  await detail.getByRole("button", { name: "Editar" }).click();
+  await detail
+    .getByRole("button", {
+      name: "Categoria: Mercado › Padaria (arquivada). Mudar",
+    })
+    .click();
+  const change = page.getByRole("dialog", { name: "Mudar categoria" });
   await expect(
-    page
-      .getByRole("dialog", { name: "Editar lançamento" })
-      .getByLabel("Categoria")
-      .locator("option:checked"),
-  ).toHaveText("Mercado › Padaria (arquivada)");
+    change.getByRole("button", { name: /Padaria \(arquivada\)/ }).first(),
+  ).toBeVisible();
 });
 
 test("tocar em outra linha enquanto o detalhe anterior fecha abre o novo, e Voltar o fecha", async ({

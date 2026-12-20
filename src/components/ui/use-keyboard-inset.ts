@@ -5,6 +5,8 @@ import { keyboardInset } from "./viewport-inset";
 
 /** Phone sheets lift above the keyboard; from md up they are dialogs. */
 const DIALOG_QUERY = "(min-width: 48rem)";
+/** Layout of a sheet settles (keypad dock debounce is 200 ms) before this. */
+const SETTLE_MS = 350;
 /** Fields that bring up the system keyboard. */
 const KEYBOARD_FIELDS =
   "input:not([type='checkbox']):not([type='radio']):not([type='date']), textarea, [contenteditable='true']";
@@ -23,6 +25,7 @@ export function useKeyboardInset(element: HTMLElement | null) {
     if (!element || !vv) return;
     let frame = 0;
     let had = false;
+    let settle: number | undefined;
 
     const apply = () => {
       frame = 0;
@@ -45,9 +48,14 @@ export function useKeyboardInset(element: HTMLElement | null) {
             element.contains(active) &&
             active.matches(KEYBOARD_FIELDS)
           ) {
-            requestAnimationFrame(() =>
-              active.scrollIntoView({ block: "nearest" }),
-            );
+            const reveal = () => {
+              if (active.isConnected)
+                active.scrollIntoView({ block: "nearest" });
+            };
+            requestAnimationFrame(reveal);
+            // The sheet reshapes while the keyboard comes up (a keypad that
+            // steps aside, a footer that sticks): reveal again once it settles.
+            settle = window.setTimeout(reveal, SETTLE_MS);
           }
         }
       } else {
@@ -73,6 +81,7 @@ export function useKeyboardInset(element: HTMLElement | null) {
       vv.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       if (frame) cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
       clear();
     };
   }, [element]);

@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleAlert, Info, Sparkles } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { CircleAlert, Info, Sparkles, X } from "lucide-react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { interpretEntryTextAction } from "@/server/actions/entry-text";
 import type { EntryTextResult } from "@/server/domain/entry-text";
@@ -19,6 +19,12 @@ type TextEntryFieldProps = {
   kind: "expense" | "income";
   /** Merges the reading into the form and says what it filled. */
   onResult: (result: EntryTextResult) => Feedback;
+  /**
+   * Replaces the description line (the ✦ of the compact layout): focuses on
+   * mount, and Esc or the X call `onClose`. After a reading the caller
+   * closes it itself (in `onResult`), keeping the feedback.
+   */
+  onClose?: () => void;
 };
 
 /**
@@ -26,8 +32,17 @@ type TextEntryFieldProps = {
  * nubank ontem #viagem". Enter or "Preencher" asks the server and fills the
  * form; it never saves the entry.
  */
-export function TextEntryField({ kind, onResult }: TextEntryFieldProps) {
+export function TextEntryField({
+  kind,
+  onResult,
+  onClose,
+}: TextEntryFieldProps) {
   const messageId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusOnMount = onClose !== undefined;
+  useEffect(() => {
+    if (focusOnMount) inputRef.current?.focus({ preventScroll: true });
+  }, [focusOnMount]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -57,7 +72,7 @@ export function TextEntryField({ kind, onResult }: TextEntryFieldProps) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
+    <form onSubmit={submit} className="flex flex-col">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex h-12 min-w-[min(12rem,100%)] flex-1 items-center gap-2.5 rounded-control border border-border-strong bg-surface px-3.5 focus-within:border-primary focus-within:shadow-[inset_0_0_0_1px_var(--primary)]">
           <Sparkles
@@ -78,9 +93,26 @@ export function TextEntryField({ kind, onResult }: TextEntryFieldProps) {
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="done"
+            ref={inputRef}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && onClose) {
+                event.preventDefault();
+                onClose();
+              }
+            }}
             aria-describedby={feedback || error ? messageId : undefined}
             className="h-11 min-w-0 flex-1 bg-transparent text-input text-fg outline-none placeholder:text-fg-3"
           />
+          {onClose ? (
+            <button
+              type="button"
+              aria-label="Voltar à descrição"
+              onClick={onClose}
+              className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          ) : null}
         </label>
         <Button
           type="submit"
@@ -92,7 +124,11 @@ export function TextEntryField({ kind, onResult }: TextEntryFieldProps) {
           Preencher
         </Button>
       </div>
-      <div id={messageId} aria-live="polite" className="flex flex-col gap-1">
+      <div
+        id={messageId}
+        aria-live="polite"
+        className="flex flex-col gap-1 [&:not(:empty)]:mt-2"
+      >
         {feedback ? (
           <>
             <p className="text-caption text-fg-2">{feedback.summary}</p>

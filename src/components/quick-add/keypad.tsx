@@ -35,6 +35,11 @@ const CLEAR_HOLD_MS = 500;
 type KeypadProps = {
   onKey: (key: CalcKey) => void;
   className?: string;
+  /**
+   * The keys share the height the keypad is given, from 44 up to 56 px: for a
+   * layout where the keypad fills what the form leaves free.
+   */
+  fill?: boolean;
 };
 
 /**
@@ -42,7 +47,7 @@ type KeypadProps = {
  * digits in title-2, operators on --primary-soft. Each key is a labelled
  * <button>; holding ⌫ clears everything.
  */
-export function Keypad({ onKey, className }: KeypadProps) {
+export function Keypad({ onKey, className, fill = false }: KeypadProps) {
   const holdTimer = useRef<number | null>(null);
   const cleared = useRef(false);
 
@@ -82,9 +87,16 @@ export function Keypad({ onKey, className }: KeypadProps) {
   }
 
   return (
-    <fieldset className={cn("min-w-0", className)}>
+    <fieldset className={cn("min-w-0", fill && "min-h-0 flex-1", className)}>
       <legend className="sr-only">Teclado numérico</legend>
-      <div className="grid grid-cols-4 gap-2">
+      <div
+        className={cn(
+          "grid grid-cols-4",
+          fill
+            ? "h-full grid-rows-[repeat(4,minmax(2.75rem,3.5rem))] content-start gap-1.5"
+            : "gap-2",
+        )}
+      >
         {KEYS.map((item) => {
           const isOperator = OPERATOR_KEYS.has(item.key);
           const isBack = item.key === "back";
@@ -100,7 +112,8 @@ export function Keypad({ onKey, className }: KeypadProps) {
               onPointerCancel={isBack ? endHold : undefined}
               onContextMenu={(event) => event.preventDefault()}
               className={cn(
-                "flex h-[clamp(44px,9cqh,3.25rem)] items-center justify-center rounded-control text-title-2 select-none",
+                "flex items-center justify-center rounded-control text-title-2 select-none",
+                fill ? "min-h-11" : "h-[clamp(44px,9cqh,3.25rem)]",
                 "transition-[background-color,scale] duration-100 ease-standard active:scale-97",
                 isOperator
                   ? "bg-primary-soft text-on-primary-soft active:brightness-95"

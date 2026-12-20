@@ -85,14 +85,15 @@ async function create(
     .getByRole("button", { name: /Conta principal/ })
     .first()
     .click();
+  await sheet.getByRole("button", { name: /^Data: / }).click();
   await sheet.getByLabel("Escolher outra data").fill(occurredOn);
   const paid = sheet.getByRole("switch");
   await expect(paid).toHaveAttribute("aria-checked", "true");
   await paid.click();
   await expect(paid).toHaveAttribute("aria-checked", "false");
   if (repeat) {
-    await sheet.getByRole("button", { name: /^Mais opções/ }).click();
-    await sheet.getByRole("button", { name: "Todo mês" }).click();
+    await sheet.getByRole("button", { name: /^Mais/ }).click();
+    await sheet.getByRole("button", { name: "Mensal" }).click();
   }
   await sheet.getByRole("button", { name: "Salvar despesa" }).click();
   await expect(sheet).toBeHidden({ timeout: 30_000 });

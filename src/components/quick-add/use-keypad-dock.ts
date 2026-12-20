@@ -15,7 +15,10 @@ const DEBOUNCE_MS = 200;
  * `top` block; the panel, header and footer are found from it. Elements are
  * state, not refs: the sheet content mounts after this component.
  */
-export function useKeypadDock(active: boolean) {
+export function useKeypadDock(
+  active: boolean,
+  { minKeypad = 0, minMiddleRem = MIN_MIDDLE_REM } = {},
+) {
   const [top, setTop] = useState<HTMLDivElement | null>(null);
   const [docked, setDocked] = useState(true);
   const dockedRef = useRef(true);
@@ -43,7 +46,8 @@ export function useKeypadDock(active: boolean) {
         header: header.offsetHeight,
         top: top.offsetHeight,
         footer: footer.offsetHeight,
-        minMiddle: MIN_MIDDLE_REM * rem,
+        minMiddle: minMiddleRem * rem,
+        minKeypad,
         wasFitting: dockedRef.current,
       });
       dockedRef.current = fits;
@@ -66,7 +70,7 @@ export function useKeypadDock(active: boolean) {
       observer.disconnect();
       window.visualViewport?.removeEventListener("resize", later);
     };
-  }, [active, top]);
+  }, [active, top, minKeypad, minMiddleRem]);
 
   return { docked, top, topRef };
 }

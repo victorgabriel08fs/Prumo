@@ -55,6 +55,7 @@ export async function QuickAddLoader() {
       lastAccountId: quickAdd.lastAccountId,
       tags: quickAdd.tags,
       textEntry,
+      entryLayout: quickAdd.entryLayout,
     };
   } catch (error) {
     unstable_rethrow(error);

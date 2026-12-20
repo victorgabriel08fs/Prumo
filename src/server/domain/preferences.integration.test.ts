@@ -26,6 +26,7 @@ type Modules = {
   action: typeof import("../actions/preferences")["setThemeAction"];
   saveHomeLayout: typeof import("../actions/preferences")["saveHomeLayoutAction"];
   saveNotices: typeof import("../actions/notifications")["saveNotificationPreferencesAction"];
+  setLayout: typeof import("../actions/preferences")["setEntryLayoutAction"];
   sql: typeof import("drizzle-orm")["sql"];
   eq: typeof import("drizzle-orm")["eq"];
 };
@@ -54,6 +55,7 @@ beforeAll(async () => {
     action: (await import("../actions/preferences")).setThemeAction,
     saveHomeLayout: (await import("../actions/preferences"))
       .saveHomeLayoutAction,
+    setLayout: (await import("../actions/preferences")).setEntryLayoutAction,
     saveNotices: (await import("../actions/notifications"))
       .saveNotificationPreferencesAction,
     sql,
@@ -884,5 +886,77 @@ describe("home block settings", () => {
     expect(await storedBlockSettings("owner")).toBeNull();
     expect(await storedBlockSettings("outro")).toBeNull();
     expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("entry layout (Nova transação)", () => {
+  const stored = async (userId: string) => {
+    const [row] = await m.db
+      .select({ layout: m.schema.userSettings.entryLayout })
+      .from(m.schema.userSettings)
+      .where(m.eq(m.schema.userSettings.userId, userId));
+    return row?.layout;
+  };
+
+  it("is compact by default, with and without a settings row", async () => {
+    expect(await stored("owner")).toBe("compact");
+    expect(await m.preferences.getEntryLayout("owner")).toBe("compact");
+    await m.db
+      .insert(m.schema.user)
+      .values({ id: "sem-linha", name: "Sem", email: "sem@exemplo.com" });
+    expect(await stored("sem-linha")).toBeUndefined();
+    expect(await m.preferences.getEntryLayout("sem-linha")).toBe("compact");
+  });
+
+  it("saves each choice, creating the row when missing", async () => {
+    await m.preferences.setEntryLayout("owner", "steps");
+    expect(await m.preferences.getEntryLayout("owner")).toBe("steps");
+    await m.preferences.setEntryLayout("sem-linha", "steps");
+    expect(await stored("sem-linha")).toBe("steps");
+    await m.preferences.setEntryLayout("owner", "compact");
+    expect(await m.preferences.getEntryLayout("owner")).toBe("compact");
+  });
+
+  it("keeps each account's choice apart", async () => {
+    await m.preferences.setEntryLayout("owner", "steps");
+    await m.preferences.setEntryLayout("outro", "compact");
+    expect(await m.preferences.getEntryLayout("owner")).toBe("steps");
+    expect(await m.preferences.getEntryLayout("outro")).toBe("compact");
+    await m.preferences.setEntryLayout("owner", "compact");
+  });
+
+  it("refuses a layout the database does not know", async () => {
+    await expect(
+      m.db.execute(
+        m.sql`update user_settings set entry_layout = 'grade' where user_id = 'owner'`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("is handed to the sheet by getQuickAddData", async () => {
+    const { getUserContext } = await import("./context");
+    const { getQuickAddData } = await import("./quick-add");
+    await m.preferences.setEntryLayout("owner", "steps");
+    const ctx = await getUserContext("owner");
+    expect((await getQuickAddData(ctx)).entryLayout).toBe("steps");
+    await m.preferences.setEntryLayout("owner", "compact");
+    expect((await getQuickAddData(ctx)).entryLayout).toBe("compact");
+  });
+
+  it("setEntryLayoutAction saves for the session owner and refreshes", async () => {
+    const result = await m.setLayout({ layout: "steps" });
+    expect(result.serverError).toBeUndefined();
+    expect(await stored("owner")).toBe("steps");
+    expect(await stored("outro")).not.toBe("steps");
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates the layout and ignores a user id from the client", async () => {
+    await m.preferences.setEntryLayout("owner", "compact");
+    const bad = await m.setLayout({ layout: "grade" as never });
+    expect(bad.validationErrors).toBeDefined();
+    await m.setLayout({ layout: "steps", userId: "outro" } as never);
+    expect(await stored("outro")).not.toBe("steps");
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 });
