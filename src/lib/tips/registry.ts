@@ -618,6 +618,32 @@ export const TIPS: readonly Tip[] = [
     icon: "car",
     link: { href: "/veiculos", label: "Ver veículos" },
   },
+
+  // Novidades de 20/dez/2026 --------------------------------------------------
+  {
+    id: "nova-transacao-layout",
+    kind: "novidade",
+    routes: ["/ajustes/preferencias"],
+    anchor: "nova-transacao-layout",
+    title: "Nova transação numa tela só",
+    body: "A Nova transação agora cabe numa tela só. Prefere em duas etapas? Escolha em Preferências.",
+    since: "2026-12-20",
+    order: 36,
+    icon: "layout",
+    link: { href: "/ajustes/preferencias", label: "Ver preferências" },
+  },
+  {
+    id: "adicionar-outra-botao",
+    kind: "primeiros-passos",
+    routes: ["/extrato"],
+    anchor: "adicionar-outra-botao",
+    title: "Lançar várias de uma vez",
+    body: "Toque no + para continuar lançando depois de salvar.",
+    since: "2026-12-20",
+    order: 20,
+    when: { hasAccounts: true },
+    placement: ["top", "bottom"],
+  },
 ];
 
 /** A screen shows at most this many tips in a row (doc 02 §6.2). */
