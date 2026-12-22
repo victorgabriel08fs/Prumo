@@ -1,18 +1,16 @@
 import {
   ChevronDown,
-  ChevronRight,
   Landmark,
-  Lock,
   ReceiptText,
   Smartphone,
   Sprout,
   Target,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { Step, StepBadge, stepRowClass } from "./step";
 
 /**
  * First run (doc 02 §6.2, §6.3): without accounts the Início shows this
@@ -69,7 +67,7 @@ export function FirstRunChecklist() {
           <details className="group">
             <summary
               className={cn(
-                rowClass,
+                stepRowClass,
                 "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
               )}
             >
@@ -106,100 +104,5 @@ export function FirstRunChecklist() {
         <Link href="/contas/nova">Criar minha primeira conta</Link>
       </Button>
     </Card>
-  );
-}
-
-const rowClass = "flex min-h-16 items-center gap-3 py-2.5";
-
-function StepBadge({
-  number,
-  icon,
-  highlight = false,
-  disabled = false,
-}: {
-  number: number;
-  icon: ReactNode;
-  highlight?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "relative flex size-10 shrink-0 items-center justify-center rounded-full [&_svg]:size-5",
-        highlight ? "bg-primary text-on-primary" : "bg-surface-2 text-fg-2",
-        disabled && "opacity-60",
-      )}
-    >
-      {icon}
-      <span className="absolute -right-1 -bottom-1 flex size-4.5 items-center justify-center rounded-full bg-surface text-micro font-bold text-fg-2 ring-1 ring-border">
-        {number}
-      </span>
-    </span>
-  );
-}
-
-function Step({
-  number,
-  icon,
-  title,
-  description,
-  href,
-  highlight = false,
-}: {
-  number: number;
-  icon: ReactNode;
-  title: string;
-  description: string;
-  /** Without it the step is shown as not available yet. */
-  href?: string;
-  highlight?: boolean;
-}) {
-  const content = (
-    <>
-      <StepBadge
-        number={number}
-        icon={icon}
-        highlight={highlight}
-        disabled={!href}
-      />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span
-          className={cn(
-            "text-body font-semibold",
-            href ? "text-fg" : "text-fg-3",
-          )}
-        >
-          {title}
-        </span>
-        <span className="text-caption text-fg-3">{description}</span>
-      </span>
-      {href ? (
-        <ChevronRight
-          aria-hidden="true"
-          className="size-5 shrink-0 text-fg-3"
-        />
-      ) : (
-        <Lock aria-hidden="true" className="size-4.5 shrink-0 text-fg-3" />
-      )}
-    </>
-  );
-
-  return (
-    <li>
-      {href ? (
-        <Link
-          href={href}
-          className={cn(
-            rowClass,
-            "-mx-2 rounded-control px-2 transition-colors duration-100 hover:bg-surface-2/50 active:bg-surface-2",
-          )}
-        >
-          {content}
-        </Link>
-      ) : (
-        <div className={rowClass}>{content}</div>
-      )}
-    </li>
   );
 }
