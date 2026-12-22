@@ -22,6 +22,7 @@ const row = (overrides: Partial<ReviewRow>): ReviewRow => ({
   match: null,
   categoryId: null,
   suggestion: null,
+  transfer: null,
   ...overrides,
 });
 

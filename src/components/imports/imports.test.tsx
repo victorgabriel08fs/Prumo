@@ -75,6 +75,7 @@ const row = (overrides: Partial<ReviewRow>): ReviewRow => ({
   match: null,
   categoryId: "mercado",
   suggestion: "history",
+  transfer: null,
   ...overrides,
 });
 
@@ -382,6 +383,7 @@ describe("SummaryStep", () => {
     importId: "i1",
     imported: 112,
     skipped: 3,
+    transfers: 0,
     start: "2026-10-01",
     end: "2026-10-14",
     month: "2026-10",

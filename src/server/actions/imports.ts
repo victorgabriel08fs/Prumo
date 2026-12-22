@@ -153,6 +153,7 @@ const confirmRow = z.object({
     .max(300, INVALID_ROW)
     .regex(/^(ofx|id|h):/, INVALID_ROW),
   categoryId: idSchema.nullable(),
+  transferWith: idSchema.nullable().optional(),
 });
 
 /** Step 4: imports the rows kept in the review, re-validated one by one. */

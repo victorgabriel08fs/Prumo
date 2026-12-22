@@ -495,7 +495,10 @@ describe("confirm", () => {
     await expect(d.imports.undoImport(intruderCtx, importId)).rejects.toThrow(
       "Importação não encontrado(a).",
     );
-    expect(await d.imports.undoImport(ctx, importId)).toEqual({ undone: 3 });
+    expect(await d.imports.undoImport(ctx, importId)).toEqual({
+      undone: 3,
+      reverted: 0,
+    });
 
     const after = await d.imports.listRecentImports(ctx);
     expect(after.find((item) => item.id === importId)).toMatchObject({

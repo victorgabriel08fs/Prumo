@@ -75,6 +75,8 @@ export type ImportConvertedEntry = {
   kind: "income" | "expense";
   categoryId: string | null;
   invoiceId: string | null;
+  /** `invoiceId` only comes back while the entry still has this date. */
+  occurredOn: string;
   tagIds: string[];
 };
 

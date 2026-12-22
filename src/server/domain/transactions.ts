@@ -822,6 +822,10 @@ export async function updateTransaction(
         );
       }
       const magnitude = patch.amountCents ?? Math.abs(row.amountCents);
+      // Legs that came from two statements may have different dates: a date or
+      // a status only goes to both when it is what the person changed.
+      const moved = occurredOn !== row.occurredOn;
+      const statusChanged = status !== row.status;
       const legs = await tx
         .select({ id: transactions.id, amountCents: transactions.amountCents })
         .from(transactions)
@@ -836,9 +840,8 @@ export async function updateTransaction(
           .update(transactions)
           .set({
             amountCents: leg.amountCents < 0 ? -magnitude : magnitude,
-            occurredOn,
-            status,
-            paidAt,
+            ...(moved ? { occurredOn } : {}),
+            ...(statusChanged ? { status, paidAt } : {}),
             ...(leg.id === row.id && patch.description !== undefined
               ? { description: patch.description.trim() || row.description }
               : {}),
