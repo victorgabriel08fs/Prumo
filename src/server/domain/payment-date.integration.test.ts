@@ -384,8 +384,8 @@ describe("setTransactionsPaid", () => {
       occurredOn: "2026-12-15",
     });
     expect((await row(past)).paidAt).not.toBeNull();
-    // Dated today: paid on its own day, as when paid alone.
-    expect((await row(now)).occurredOn).toBe(TODAY);
+    // The chosen day counts for the one dated today too.
+    expect((await row(now)).occurredOn).toBe("2026-12-15");
     expect((await row(future)).occurredOn).toBe("2026-12-15");
 
     await undo(paid);

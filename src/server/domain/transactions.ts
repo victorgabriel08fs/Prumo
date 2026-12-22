@@ -1520,11 +1520,7 @@ export async function setTransactionsPaid(
         paidOn,
         ctx.todayIso,
       );
-      if (
-        target &&
-        target !== row.occurredOn &&
-        (await occurrenceTaken(tx, row, target))
-      ) {
+      if (target && (await occurrenceTaken(tx, row, target))) {
         result.skipped.push({
           id: row.id,
           description: row.description,

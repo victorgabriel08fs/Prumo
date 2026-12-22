@@ -104,13 +104,15 @@ export function batchPaymentDateChoices(
 
 /**
  * The date an entry of a batch takes when paid, or `null` when it keeps its
- * own. `paidOn` null means "each one on its record's day", today at the latest.
+ * own. A chosen `paidOn` counts for the ones dated today too; null means "each
+ * one on its record's day", today at the latest.
  */
 export function batchPaidOn(
   item: BatchEntry,
   paidOn: string | null,
   today: string,
 ): string | null {
-  if (!asksDate(item, today)) return null;
-  return paidOn ?? (item.occurredOn < today ? item.occurredOn : today);
+  if (!canAskPaymentDate(item)) return null;
+  const date = paidOn ?? (item.occurredOn < today ? item.occurredOn : today);
+  return date === item.occurredOn ? null : date;
 }

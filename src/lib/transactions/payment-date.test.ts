@@ -144,9 +144,8 @@ describe("batchPaymentDateChoices", () => {
 });
 
 describe("batchPaidOn", () => {
-  it("keeps the date of what cannot be asked", () => {
+  it("keeps the date of what cannot be moved", () => {
     for (const paidOn of [null, "2026-12-15"]) {
-      expect(batchPaidOn(entry(today), paidOn, today)).toBeNull();
       expect(
         batchPaidOn(entry(PAST, false, { dateLocked: true }), paidOn, today),
       ).toBeNull();
@@ -154,10 +153,16 @@ describe("batchPaidOn", () => {
   });
 
   it("uses each record's day, today at the latest, or the chosen day", () => {
-    expect(batchPaidOn(entry(PAST), null, today)).toBe(PAST);
+    expect(batchPaidOn(entry(PAST), null, today)).toBeNull();
     expect(batchPaidOn(entry(FUTURE), null, today)).toBe(today);
     expect(batchPaidOn(entry(PAST), "2026-12-15", today)).toBe("2026-12-15");
     expect(batchPaidOn(entry(FUTURE), "2026-12-15", today)).toBe("2026-12-15");
+  });
+
+  it("moves the ones dated today only to another chosen day", () => {
+    expect(batchPaidOn(entry(today), "2026-12-15", today)).toBe("2026-12-15");
+    expect(batchPaidOn(entry(today), today, today)).toBeNull();
+    expect(batchPaidOn(entry(today), null, today)).toBeNull();
   });
 
   it("never goes past today", () => {
@@ -177,6 +182,7 @@ describe("batchPaidOn", () => {
           const date = batchPaidOn({ occurredOn, dateLocked }, paidOn, day);
           expect(date === null || date <= day).toBe(true);
           if (dateLocked) expect(date).toBeNull();
+          expect(date).not.toBe(occurredOn);
         },
       ),
     );
