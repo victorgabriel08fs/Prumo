@@ -63,6 +63,22 @@ export type ImportStats = {
 };
 
 /**
+ * imports.converted: how an entry of another account was before the import
+ * turned it into the other side of a transfer, so that "Desfazer importação"
+ * puts it back. Written by the server only, never from the client.
+ */
+export type ImportConvertedEntry = {
+  /** transactions.id of the converted entry. */
+  id: string;
+  /** The transfer this import created with it. */
+  transferId: string;
+  kind: "income" | "expense";
+  categoryId: string | null;
+  invoiceId: string | null;
+  tagIds: string[];
+};
+
+/**
  * notifications.payload: the data needed to render the message when it is
  * shown. `type` repeats notifications.type so the payload narrows on its own.
  * Dates are ISO `YYYY-MM-DD`; money is in cents.
