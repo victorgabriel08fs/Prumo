@@ -68,9 +68,12 @@ export function ContributeSheet({
   goal,
   sources,
   today,
+  initialCents,
   onDone,
 }: {
   goal: ContributionGoal;
+  /** The amount to start with, instead of the planned contribution. */
+  initialCents?: number;
   /**
    * Regular accounts other than the goal's, no benefits; the first one is
    * preselected on a linked goal.
@@ -84,7 +87,7 @@ export function ContributeSheet({
   // One id per opening: sending the same contribution again creates nothing new.
   const [requestId] = useState(() => uuidv7());
   const [amount, setAmount] = useState<number | null>(
-    goal.monthlyPlanCents > 0 ? goal.monthlyPlanCents : null,
+    initialCents ?? (goal.monthlyPlanCents > 0 ? goal.monthlyPlanCents : null),
   );
   const { linked } = goal;
   const [fromId, setFromId] = useState(
