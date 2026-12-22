@@ -39,6 +39,7 @@ describe("HomeGrid", () => {
     expect(blocksIn(html)).toEqual([
       "balance",
       "month-totals",
+      "savings",
       "budget",
       "upcoming-bills",
       "accounts",

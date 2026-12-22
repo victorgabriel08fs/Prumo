@@ -42,6 +42,7 @@ describe("defaultHomeLayout", () => {
     expect(defaultHomeLayout()).toEqual([
       { id: "balance", visible: true },
       { id: "month-totals", visible: true },
+      { id: "savings", visible: true },
       { id: "budget", visible: true },
       { id: "upcoming-bills", visible: true },
       { id: "accounts", visible: true },
@@ -100,6 +101,7 @@ describe("resolveHomeLayout", () => {
       { id: "cash-flow", visible: false },
       { id: "category-breakdown", visible: true },
       { id: "income-expense", visible: false },
+      { id: "savings", visible: false, isNew: true },
       { id: "daily-spend", visible: false, isNew: true },
       { id: "top-expenses", visible: false, isNew: true },
       { id: "installments-ending", visible: false, isNew: true },
@@ -140,6 +142,7 @@ describe("resolveHomeLayout", () => {
       "goals",
       "budget",
       "month-totals",
+      "savings",
       "upcoming-bills",
       "accounts",
       "insight",
@@ -268,6 +271,7 @@ describe("toStoredLayout", () => {
   it("leaves the pinned block out and keeps the order", () => {
     expect(toStoredLayout(defaultHomeLayout())).toEqual([
       { id: "month-totals", visible: true },
+      { id: "savings", visible: true },
       { id: "budget", visible: true },
       { id: "upcoming-bills", visible: true },
       { id: "accounts", visible: true },
@@ -291,7 +295,7 @@ describe("toStoredLayout", () => {
 describe("moveHomeBlock", () => {
   it("swaps a block with its neighbour", () => {
     const moved = moveHomeBlock(defaultHomeLayout(), "spending-calendar", "up");
-    expect(ids(moved).slice(7, 9)).toEqual(["spending-calendar", "shared"]);
+    expect(ids(moved).slice(8, 10)).toEqual(["spending-calendar", "shared"]);
     const back = moveHomeBlock(moved, "spending-calendar", "down");
     expect(back).toEqual(defaultHomeLayout());
   });
@@ -381,6 +385,7 @@ describe("visibleHomeBlocks", () => {
     expect(visibleHomeBlocks(defaultHomeLayout())).toEqual([
       "balance",
       "month-totals",
+      "savings",
       "budget",
       "upcoming-bills",
       "accounts",
@@ -402,7 +407,7 @@ describe("packHomeLayout", () => {
       {
         kind: "columns",
         groups: [
-          ["balance", "month-totals"],
+          ["balance", "month-totals", "savings"],
           ["budget", "upcoming-bills"],
           ["accounts", "goals", "insight"],
         ],

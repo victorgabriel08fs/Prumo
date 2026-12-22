@@ -59,6 +59,8 @@ import {
 } from "@/components/dashboard/top-expenses-block";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
 import { Money } from "@/components/money/money";
+import { SavingsBlock } from "@/components/planning/savings/home-block";
+import { closestToLimit } from "@/components/planning/savings/model";
 import { isCashFlowEmpty } from "@/components/reports/cash-flow-model";
 import { partialProgress } from "@/components/reports/model";
 import {
@@ -106,6 +108,8 @@ import {
   reportPhase,
 } from "@/server/domain/reports";
 import { firstRecordOn } from "@/server/domain/request-reads";
+import { reserveOverview } from "@/server/domain/reserve";
+import { savingsOverview } from "@/server/domain/savings";
 import { listMyGroups } from "@/server/domain/sharing/groups";
 import { monthlySubscriptions } from "@/server/domain/subscriptions";
 import { periodTotals } from "@/server/domain/transactions";
@@ -124,6 +128,7 @@ export const HOME_BLOCK_LOADERS: Record<
 > = {
   balance: BalanceBlock,
   "month-totals": MonthTotalsBlock,
+  savings: SavingsBlockLoader,
   budget: BudgetBlock,
   "upcoming-bills": UpcomingBillsBlock,
   accounts: AccountsBlock,
@@ -225,6 +230,31 @@ async function MonthTotalsBlock({ ctx, range }: HomeBlockProps) {
         href={withMonth(range, "/extrato?tipo=despesa")}
       />
     </div>
+  );
+}
+
+/**
+ * Economizar: always from today, whatever month the Início shows. Nothing at
+ * all for an account without records, so the slot collapses.
+ */
+async function SavingsBlockLoader({ ctx }: HomeBlockProps) {
+  const overview = await savingsOverview(ctx);
+  if (!overview.hasRecords) return null;
+  const current = resolvePeriod(ctx, null);
+  const [{ reserve }, budgets] = await Promise.all([
+    reserveOverview(ctx),
+    overview.applied.length > 0 ? getBudgets(ctx, current) : null,
+  ]);
+  return (
+    <SavingsBlock
+      reserve={reserve}
+      totalCents={overview.totalCents}
+      limit={closestToLimit(
+        overview.applied,
+        budgets?.items ?? [],
+        current.month,
+      )}
+    />
   );
 }
 
