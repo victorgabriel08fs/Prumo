@@ -32,6 +32,7 @@ import {
   categories,
   categorizationRules,
   creditCardDetails,
+  expenseTypeRules,
   featureFlagOverrides,
   finAccounts,
   fuelFillUps,
@@ -52,6 +53,7 @@ import {
   recurrenceDismissals,
   recurrences,
   recurrenceTags,
+  savingCommitments,
   session,
   sharedBoxEntries,
   sharedBoxes,
@@ -91,9 +93,11 @@ export const EXPORTED_USER_TABLES = [
   "transactions",
   "installment_plans",
   "recurrences",
+  "expense_type_rules",
   "recurrence_dismissals",
   "goals",
   "budgets",
+  "saving_commitments",
   "imports",
   "simulations",
   "notifications",
@@ -154,6 +158,10 @@ const { userId: _recurrenceUser, ...recurrenceColumns } =
   getTableColumns(recurrences);
 const { userId: _goalUser, ...goalColumns } = getTableColumns(goals);
 const { userId: _budgetUser, ...budgetColumns } = getTableColumns(budgets);
+const { userId: _typeRuleUser, ...expenseTypeRuleColumns } =
+  getTableColumns(expenseTypeRules);
+const { userId: _commitmentUser, ...savingCommitmentColumns } =
+  getTableColumns(savingCommitments);
 const {
   userId: _importUser,
   blobPathname: _blob,
@@ -316,6 +324,11 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
     .where(eq(recurrenceDismissals.userId, userId))
     .orderBy(recurrenceDismissals.merchantKey);
 
+  const expenseTypeRuleRows = await tx
+    .select(expenseTypeRuleColumns)
+    .from(expenseTypeRules)
+    .where(eq(expenseTypeRules.userId, userId))
+    .orderBy(expenseTypeRules.nameKey);
   const goalRows = await tx
     .select(goalColumns)
     .from(goals)
@@ -325,6 +338,11 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
     .from(budgets)
     .where(eq(budgets.userId, userId))
     .orderBy(budgets.month);
+  const savingCommitmentRows = await tx
+    .select(savingCommitmentColumns)
+    .from(savingCommitments)
+    .where(eq(savingCommitments.userId, userId))
+    .orderBy(savingCommitments.createdAt);
   const importRows = await tx
     .select(importColumns)
     .from(imports)
@@ -460,9 +478,11 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
       ...row,
       tagIds: recurrenceTagIds.get(row.id) ?? [],
     })),
+    expenseTypeRules: expenseTypeRuleRows,
     recurrenceDismissals: dismissalRows,
     goals: goalRows,
     budgets: budgetRows,
+    savingCommitments: savingCommitmentRows,
     imports: importRows,
     simulations: simulationRows,
     notifications: notificationRows,

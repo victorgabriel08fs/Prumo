@@ -8,6 +8,7 @@ import {
   Eye,
   HandCoins,
   type LucideIcon,
+  PiggyBank,
   Sunrise,
   TrendingUp,
 } from "lucide-react";
@@ -85,6 +86,13 @@ export const REMINDER_ROWS: readonly ReminderRow[] = [
     label: "Resumo mensal",
     description: (day) =>
       `No dia ${day === 1 ? "1º" : day}, como foi o mês que fechou.`,
+  },
+  {
+    event: "reserve_payday",
+    icon: PiggyBank,
+    label: "Dia de guardar para a reserva",
+    description: () =>
+      "Quando o salário cair, com o que você planejou guardar. Uma vez por mês.",
   },
 ];
 

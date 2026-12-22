@@ -211,7 +211,7 @@ describe("home layout", () => {
     for (const userId of ["owner", "outro"]) {
       const layout = await m.preferences.getHomeLayout(userId);
       expect(layout.customized).toBe(false);
-      expect(layout.entries.filter((entry) => entry.visible)).toHaveLength(8);
+      expect(layout.entries.filter((entry) => entry.visible)).toHaveLength(9);
     }
   });
 
@@ -535,6 +535,7 @@ const DEFAULT_NOTICES = {
     weekly_summary: true,
     monthly_summary: true,
     unusual_spending: true,
+    reserve_payday: false,
   },
   billsLeadDays: 1,
   showAmounts: false,
@@ -549,6 +550,7 @@ const ALL_NOTICES = {
     weekly_summary: true,
     monthly_summary: true,
     unusual_spending: true,
+    reserve_payday: false,
   },
   billsLeadDays: 3,
   showAmounts: true,

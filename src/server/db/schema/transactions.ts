@@ -16,11 +16,12 @@ import {
   createdAt,
   idColumn,
   localDate,
+  oneOf,
   timestamptz,
   updatedAt,
   userIdColumn,
 } from "./columns";
-import { txnKind, txnStatus } from "./enums";
+import { EXPENSE_TYPES, txnKind, txnStatus } from "./enums";
 import { goals, installmentPlans, recurrences } from "./planning";
 import { imports } from "./system";
 
@@ -63,6 +64,8 @@ export const transactions = pgTable(
     }),
     /** OFX FITID or CSV row hash. */
     externalId: text("external_id"),
+    /** "Só este lançamento": the person's correction of the Tipo de gasto. */
+    expenseType: text("expense_type", { enum: EXPENSE_TYPES }),
     attachmentPathname: text("attachment_pathname"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -81,6 +84,10 @@ export const transactions = pgTable(
     check(
       "installment_fields",
       sql`(${t.installmentPlanId} is null) = (${t.installmentNumber} is null)`,
+    ),
+    check(
+      "transactions_expense_type_check",
+      oneOf(t.expenseType, EXPENSE_TYPES),
     ),
     // Drizzle defaults to NULLS LAST; Postgres' `desc` means NULLS FIRST, which
     // is what `order by occurred_on desc, id desc` needs to read the index in order.

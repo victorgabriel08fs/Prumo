@@ -178,11 +178,13 @@ export async function deleteAssistantNotifications(
 export type ItemNoticeType =
   | "bills_due"
   | "non_business_due"
-  | "unusual_spending";
+  | "unusual_spending"
+  | "reserve_payday";
 
 /**
  * The items announced since `since` by "Contas a vencer" or, with `type`,
- * by "Vencimento em dia não útil" or "Gasto fora do padrão".
+ * by "Vencimento em dia não útil", "Gasto fora do padrão" or the reserve's
+ * reminder.
  */
 export async function recentItemKeys(
   userId: string,

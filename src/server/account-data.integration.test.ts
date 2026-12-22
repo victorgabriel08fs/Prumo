@@ -589,6 +589,66 @@ describe("exporting all of one's data", () => {
     );
   });
 
+  it("brings the Tipo de gasto rules, the reserve and the applied limits, only the person's", async () => {
+    const s = m.schema;
+    for (const who of [ANA, BRUNO]) {
+      const [category] = await m.db
+        .select({ id: s.categories.id })
+        .from(s.categories)
+        .where(
+          and(
+            eq(s.categories.userId, who.id),
+            eq(s.categories.name, "Mercado"),
+          ),
+        );
+      const [goal] = await m.db
+        .insert(s.goals)
+        .values({
+          userId: who.id,
+          name: `Reserva de ${who.name}`,
+          icon: "piggy-bank",
+          color: "cat-3",
+          targetCents: 100_000,
+          reserveMonths: 3,
+        })
+        .returning({ id: s.goals.id });
+      await m.db.insert(s.expenseTypeRules).values({
+        userId: who.id,
+        nameKey: `energia de ${who.id}`,
+        expenseType: "fixed",
+      });
+      await m.db.insert(s.savingCommitments).values({
+        userId: who.id,
+        categoryId: category?.id ?? "",
+        month: "2026-11-01",
+        baselineCents: 76_000,
+        limitCents: 52_000,
+        budgetCents: 70_000,
+        goalId: goal?.id,
+        savingCents: 24_000,
+      });
+    }
+    const data = await exportOf(ANA.id);
+    expect(data.expenseTypeRules).toEqual([
+      expect.objectContaining({
+        nameKey: "energia de ana",
+        expenseType: "fixed",
+      }),
+    ]);
+    expect(data.savingCommitments).toEqual([
+      expect.objectContaining({ limitCents: 52_000, savingCents: 24_000 }),
+    ]);
+    expect(data.goals).toEqual([
+      expect.objectContaining({ name: "Reserva de Ana", reserveMonths: 3 }),
+    ]);
+    expect(data.transactions[0]).toHaveProperty("expenseType", null);
+    const text = JSON.stringify([
+      data.expenseTypeRules,
+      data.savingCommitments,
+    ]);
+    expect(text).not.toContain("userId");
+  });
+
   it("never holds a token, a password hash, a passkey key or a push endpoint", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);
@@ -798,6 +858,8 @@ describe("deleting one's own account", () => {
     expect(await rowsOf(BRUNO.id)).toMatchObject({
       vehicles: 1,
       fuel_fill_ups: 1,
+      expense_type_rules: 1,
+      saving_commitments: 1,
     });
 
     const done = await m.actions.deleteOwnAccountAction({

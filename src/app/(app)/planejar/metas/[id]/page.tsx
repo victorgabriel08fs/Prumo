@@ -90,6 +90,7 @@ async function GoalDetail({
         projection: goal.projection,
         monthlyRate: goal.monthlyRate,
         linked: goal.linked,
+        isReserve: goal.reserveMonths !== null,
       }}
       history={history}
       accounts={regular.map((account) => ({

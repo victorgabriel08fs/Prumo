@@ -1,5 +1,6 @@
 import { CalendarClock } from "lucide-react";
 import Link from "next/link";
+import { HIDDEN_VALUE } from "@/components/charts/format";
 import { Money, spokenAmount } from "@/components/money/money";
 import { QuickAddButton } from "@/components/quick-add/quick-add-trigger";
 import { Card } from "@/components/ui/card";
@@ -26,15 +27,18 @@ function remainingText(item: EndingInstallment): string {
     : `faltam ${item.remainingCount} · acaba em ${endMonth(item)}`;
 }
 
-function rowLabel(item: EndingInstallment): string {
+function rowLabel(item: EndingInstallment, hideValues = false): string {
   const left =
     item.remainingCount === 1
       ? `falta 1 parcela, a última, em ${endMonth(item)}`
       : `faltam ${item.remainingCount} parcelas, acaba em ${endMonth(item)}`;
-  return `${item.description}, parcela ${item.nextNumber} de ${item.count}, ${left}, restam ${spokenAmount(
-    item.remainingCents,
-    brlParts(item.remainingCents, { sign: "never" }),
-  )}; abrir no Extrato`;
+  const rest = hideValues
+    ? HIDDEN_VALUE
+    : spokenAmount(
+        item.remainingCents,
+        brlParts(item.remainingCents, { sign: "never" }),
+      );
+  return `${item.description}, parcela ${item.nextNumber} de ${item.count}, ${left}, restam ${rest}; abrir no Extrato`;
 }
 
 /**
@@ -70,10 +74,17 @@ export function InstallmentsEndingBlock({
                 <p className="truncate text-body text-fg">
                   <Link
                     href={hrefFor(item)}
-                    aria-label={rowLabel(item)}
                     className="outline-0 after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
                   >
-                    {item.description}
+                    {/* The name, from the content: privacy mode (CSS)
+                        swaps it for the one without amounts. */}
+                    <span aria-hidden="true">{item.description}</span>
+                    <span data-privacy-value="" className="sr-only">
+                      {rowLabel(item)}
+                    </span>
+                    <span data-privacy-mask="" className="sr-only">
+                      {rowLabel(item, true)}
+                    </span>
                   </Link>
                 </p>
                 <p className="text-caption text-fg-3">

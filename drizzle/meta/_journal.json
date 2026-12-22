@@ -267,6 +267,13 @@
       "when": 1797919748501,
       "tag": "0037_sour_impossible_man",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797942283279,
+      "tag": "0038_economizar",
+      "breakpoints": true
     }
   ]
 }

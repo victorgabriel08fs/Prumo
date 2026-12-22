@@ -28,10 +28,11 @@ const view = (label: string) => {
 };
 
 describe("report views", () => {
-  it("lists the seven views of doc 02 §6.12 in order", () => {
+  it("lists the eight views of doc 02 §6.12 in order", () => {
     expect(REPORT_VIEWS.map((item) => item.label)).toEqual([
       "Visão geral",
       "Categorias",
+      "Fixas e variáveis",
       "Etiquetas",
       "Fluxo",
       "Patrimônio",
@@ -43,6 +44,7 @@ describe("report views", () => {
         (item) => item.path,
       ),
     ).toEqual([
+      "/relatorios/fixas-variaveis",
       "/relatorios/fluxo",
       "/relatorios/calendario",
       "/relatorios/fechamento",

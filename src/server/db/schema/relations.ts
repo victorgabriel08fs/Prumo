@@ -15,6 +15,7 @@ import {
   installmentPlans,
   recurrences,
   recurrenceTags,
+  savingCommitments,
 } from "./planning";
 import { categorizationRules, imports } from "./system";
 import { transactions, transactionTags } from "./transactions";
@@ -134,6 +135,22 @@ export const budgetsRelations = relations(budgets, ({ one }) => ({
     references: [categories.id],
   }),
 }));
+
+// expense_type_rules has no relation: it only points at the user, and joins
+// by the name (src/server/domain/expense-type.ts).
+export const savingCommitmentsRelations = relations(
+  savingCommitments,
+  ({ one }) => ({
+    category: one(categories, {
+      fields: [savingCommitments.categoryId],
+      references: [categories.id],
+    }),
+    goal: one(goals, {
+      fields: [savingCommitments.goalId],
+      references: [goals.id],
+    }),
+  }),
+);
 
 export const importsRelations = relations(imports, ({ one, many }) => ({
   account: one(finAccounts, {

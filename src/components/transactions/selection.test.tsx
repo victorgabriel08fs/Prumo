@@ -46,6 +46,8 @@ const item = (id: string, patch: Partial<StatementItem> = {}) =>
     tags: [],
     goalId: null,
     dateLocked: false,
+    expenseType: "variable",
+    expenseTypeSource: null,
     ...patch,
   }) satisfies StatementItem;
 

@@ -11,6 +11,7 @@ import {
   KeyRound,
   Lightbulb,
   LockKeyhole,
+  PiggyBank,
   Shapes,
   ShieldCheck,
   ShieldOff,
@@ -199,6 +200,12 @@ async function Settings() {
               href="/planejar/orcamentos"
             />
           ) : null}
+          <InsetListItem
+            icon={<PiggyBank />}
+            label="Economizar"
+            description="Onde economizar e a sua reserva"
+            href="/planejar/economizar"
+          />
           <InsetListItem
             icon={<Shapes />}
             label="Categorias"
@@ -429,11 +436,11 @@ function SettingsSkeleton() {
       <Skeleton className="h-25 rounded-2xl" />
       {/* Preferências: 36 + 3 × 52 + 2 hairlines = 194 */}
       <Skeleton className="h-48.5 rounded-2xl" />
-      {/* Organização: 36 + 64 + 1 + 64 = 165. The "Compartilhado" row (+65)
+      {/* Organização: 36 + 3 × 64 + 2 hairlines = 230. The "Compartilhado" row (+65)
           only shows with financas_compartilhadas, "Planejar" (+65) with
           assistente_pessoal and "Veículos" (+65) with veiculos, all off by
           default: size for the default. */}
-      <Skeleton className="h-41.25 rounded-2xl" />
+      <Skeleton className="h-57.5 rounded-2xl" />
       {/* Dados, with importar_extrato on (the default): importar, exportar
           CSV, exportar tudo and excluir, 36 + 4 × 64 + 3 hairlines = 295 */}
       <Skeleton className="h-73.75 rounded-2xl" />

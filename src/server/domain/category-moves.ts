@@ -12,6 +12,7 @@ import {
   categories,
   categorizationRules,
   recurrences,
+  savingCommitments,
   transactions,
 } from "@/server/db/schema";
 import { DomainError, notFound } from "./errors";
@@ -23,7 +24,8 @@ import { DomainError, notFound } from "./errors";
  * the job never creates an entry in the old category), categorization rules,
  * and budgets, added month by month to the budget of the target's main
  * category (doc 03 §11: subcategories count into their parent) before the
- * source's are deleted. Returns how many entries (not deleted) moved.
+ * source's are deleted. A limit applied in Economizar (doc 03 §16) goes with
+ * its category: the goal's planned contribution stays as it is. Returns how many entries (not deleted) moved.
  */
 export async function moveCategoryEntries(
   tx: Executor,
@@ -104,6 +106,14 @@ export async function moveCategoryEntries(
         and(eq(budgets.userId, userId), inArray(budgets.categoryId, from)),
       );
   }
+  await tx
+    .delete(savingCommitments)
+    .where(
+      and(
+        eq(savingCommitments.userId, userId),
+        inArray(savingCommitments.categoryId, from),
+      ),
+    );
   return moved.filter((row) => row.deletedAt === null).length;
 }
 

@@ -41,6 +41,7 @@ import { db, type Executor } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import {
   categories,
+  expenseTypeRules,
   finAccounts,
   installmentPlans,
   type RecurrenceFreq,
@@ -56,6 +57,14 @@ import { requireCategory } from "./categories";
 import { learnCategoryRule } from "./category-rules";
 import type { UserContext } from "./context";
 import { DomainError, notFound } from "./errors";
+import {
+  EXPENSE_TYPE,
+  EXPENSE_TYPE_SOURCE,
+  type ExpenseType,
+  type ExpenseTypeSource,
+  NAME_RULE_JOIN,
+  SERIES_JOIN,
+} from "./expense-type";
 import {
   isGoalContribution,
   reapplyGoalContributions,
@@ -476,6 +485,10 @@ export type TransactionListItem = {
   tags: TagItem[];
   /** A contribution to a goal without a linked account (an adjustment). */
   goalId: string | null;
+  /** Tipo de gasto (doc 03 §16); null when it is not an expense. */
+  expenseType: ExpenseType | null;
+  /** Who decided it: null when automatic, otherwise the scope of the correction. */
+  expenseTypeSource: ExpenseTypeSource;
   /** Paid on its own day: it, or the other leg of the transfer, is on an invoice. */
   dateLocked: boolean;
 };
@@ -559,6 +572,8 @@ export async function listTransactions(
       recurrenceEndOn: recurrences.endOn,
       notes: transactions.notes,
       goalId: transactions.goalId,
+      expenseType: EXPENSE_TYPE,
+      expenseTypeSource: EXPENSE_TYPE_SOURCE,
       invoiceId: transactions.invoiceId,
       counterpartInvoiceId: counterpart.invoiceId,
     })
@@ -569,7 +584,8 @@ export async function listTransactions(
       installmentPlans,
       eq(installmentPlans.id, transactions.installmentPlanId),
     )
-    .leftJoin(recurrences, eq(recurrences.id, transactions.recurrenceId))
+    .leftJoin(recurrences, SERIES_JOIN)
+    .leftJoin(expenseTypeRules, NAME_RULE_JOIN)
     .leftJoin(
       counterpart,
       and(
@@ -630,6 +646,8 @@ export async function listTransactions(
       notes: row.notes,
       tags: tagsById.get(row.id) ?? [],
       goalId: row.goalId,
+      expenseType: row.kind === "expense" ? row.expenseType : null,
+      expenseTypeSource: row.kind === "expense" ? row.expenseTypeSource : null,
       dateLocked: row.invoiceId !== null || row.counterpartInvoiceId !== null,
     })),
     hasMore: rows.length > limit,

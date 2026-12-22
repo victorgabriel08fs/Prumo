@@ -20,6 +20,7 @@ import {
   finAccounts,
   type GoalExpectedRate,
   goals,
+  type ReserveMonths,
   transactions,
 } from "@/server/db/schema";
 import { type AccountListItem, listAccounts, requireAccount } from "./accounts";
@@ -46,6 +47,8 @@ export type GoalItem = {
   accountName: string | null;
   monthlyRate: number;
   projection: GoalProjection;
+  /** The months it covers when it is the emergency reserve; null otherwise. */
+  reserveMonths: ReserveMonths | null;
 };
 
 const percent = (value: number, digits = 2) =>
@@ -135,6 +138,7 @@ function toGoalItem(
     accountName: linked?.name ?? null,
     monthlyRate,
     projection,
+    reserveMonths: row.reserveMonths,
   };
 }
 

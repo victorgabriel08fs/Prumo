@@ -147,3 +147,17 @@ describe("novidade-veiculos", () => {
     expect(TIP_FLAG_KEYS).toContain("veiculos");
   });
 });
+
+describe("Economizar", () => {
+  it("announces the screen and explains the types on their report", () => {
+    const news = tipById("novidade-economizar");
+    expect(news?.kind).toBe("novidade");
+    expect(news?.since).toBe("2026-12-22");
+    expect(news?.when).toBeUndefined();
+    expect(news?.link?.href).toBe("/planejar/economizar");
+    expect(news?.anchor).toBe("savings-link");
+    const tip = tipById("gasto-fixo-variavel");
+    expect(tip?.routes).toEqual(["/relatorios/fixas-variaveis"]);
+    expect(tip?.anchor).toBe("report-tab-fixas-variaveis");
+  });
+});

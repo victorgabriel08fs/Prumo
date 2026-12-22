@@ -267,6 +267,16 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 - **Cache de finanças por pessoa** (`'use cache'` com tags `u:{id}:…`): descartado (doc 01 §8); só `rates` tem cache.
 - **Troca de mês** mostra o skeleton por um instante (aceito pelo dono, doc 02 §5.17).
 
+## Economizar e Tipo de gasto: o que ficou de fora
+
+A tarefa foi entregue (ver "Entregue"). Ficou de fora, por decisão do plano:
+
+- Corrigir o tipo por categoria ou em lote; mudar o tipo de uma parcela.
+- Percentuais ideais (50/30/20); sugestão automática de cancelar assinatura.
+- Recalcular o alvo da reserva sozinho; mais de uma reserva; reserva em caixinha compartilhada.
+- Mudar a regra de "gasto pequeno" (`impulse.ts`); regime Caixa; Economizar de um mês passado.
+- Tela para listar as regras por nome.
+
 ## Ideias para o futuro
 
 Registradas para decidir depois; ainda sem plano nem prioridade.
@@ -283,6 +293,12 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 - Riscos: (1) mais um cron para consultar os preços; o plano Hobby da Vercel já está com 7 crons no `vercel.json`, no limite que a Vercel aceitou, então talvez seja preciso juntar a consulta num cron existente; (2) ler preço de outras lojas por scraping fere termos de uso e quebra com facilidade, então só fontes com API oficial ou preço manual; (3) o preço de um link é dado público, mas a lista de desejos é da pessoa: isolar por conta como o resto.
 
 ## Entregue
+
+### Economizar e reserva de emergência (versão 0.40.0) — 22/12/2026
+
+- [x] Planejar › Economizar: oportunidades pela própria média, limite com Desfazer (orçamento e aporte), reserva de emergência, assinaturas, parcelas e "Para onde foi". Bloco no Início, entradas em Planejar e Ajustes, novidade.
+- [x] Tipo de gasto (fixa, parcela, variável) com correção no detalhe, e Relatórios › Fixas e variáveis.
+- [x] Aviso "Dia de guardar para a reserva" no cron diário. Migração 0038, sem flag. Doc 02 §6.22 e doc 03 §16.
 
 ### Melhorias do dia a dia (versão 0.39.0) — 22/12/2026
 

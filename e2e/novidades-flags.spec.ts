@@ -111,6 +111,7 @@ test("sem as flags, Novidades não anuncia o que ele não tem e o Início fica n
     .toEqual([
       "balance",
       "month-totals",
+      "savings",
       "budget",
       "upcoming-bills",
       "accounts",

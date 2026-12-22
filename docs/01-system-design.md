@@ -1097,6 +1097,38 @@ create unique index range_readings_vehicle_odometer_key on range_readings (vehic
 create index range_readings_user_idx on range_readings (user_id);
 ```
 
+**Economizar e Tipo de gasto** (migração 0038; doc 03 §16):
+
+- `transactions.expense_type` e `recurrences.expense_type`: `text` nulo, `check (… in ('fixed','variable'))`. Nulo é automático.
+- `goals.reserve_months`: `smallint` nulo, `check (in (1,3,6))`. Índice único parcial `goals_user_reserve_key` em `(user_id)` onde não é nulo e a meta não está arquivada: uma reserva por pessoa.
+
+```sql
+create table expense_type_rules (        -- "Todos com este nome"
+  user_id      text not null references "user"(id) on delete cascade,
+  name_key     text not null,            -- f_unaccent(lower(btrim(description))), calculada no SQL
+  expense_type text not null check (expense_type in ('fixed','variable')),
+  updated_at   timestamptz not null default now(),
+  primary key (user_id, name_key)
+);
+
+create table saving_commitments (        -- o limite aplicado de uma categoria
+  id             uuid primary key,
+  user_id        text not null references "user"(id) on delete cascade,
+  category_id    uuid not null references categories(id) on delete cascade,
+  month          date not null check (extract(day from month) = 1),
+  baseline_cents bigint not null,        -- o maior mês desde o primeiro limite
+  limit_cents    bigint not null,
+  budget_cents   bigint not null,
+  goal_id        uuid references goals(id) on delete set null,
+  saving_cents   bigint not null default 0,  -- o que entrou no aporte da reserva
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  unique (user_id, category_id)
+);
+```
+
+As duas tabelas entram no export e são apagadas com a conta. Mesclar ou arquivar categoria passando os lançamentos apaga o limite da origem.
+
 ### 6.4 Exemplo de schema Drizzle (convenção)
 
 ```ts
@@ -1264,6 +1296,8 @@ export const requireUser = cache(async () => {
 | Categorias | `createCategory`, `updateCategory`, `mergeCategories(from, into)`, `setCategoryArchived(id, archived, moveTo?)`, `reorderCategories(kind, orderedIds)`, `categoryDetail(range, period)` | mesclar e arquivar com `moveTo` movem lançamentos, recorrências, regras e orçamentos numa transação (as duas categorias travadas por id, `FOR UPDATE`); `reorderCategories` recusa uma lista diferente das ativas do tipo; `categoryDetail` devolve `null` para id que não é da pessoa |
 | Orçamentos | `upsertBudget`, `deleteBudget`, `copyBudgetsFromPreviousMonth(month)` | |
 | Metas | `createGoal`, `updateGoal`, `contributeToGoal(goalId, amountCents, fromAccountId?, occurredOn?, requestId?)`, `undoGoalContribution(goalId, amountCents, transactionId?)` | aporte com conta vinculada vira transferência; sem conta vinculada e com conta de origem vira um lançamento `adjustment` com `goal_id` (valor negativo, pago, sem categoria; a data não passa de hoje; cartão e benefício não servem de origem) e soma a `initial_cents` na mesma transação; sem conta de origem só soma. Excluir o lançamento (ou descartá-lo, ou Desfazer no aviso) tira o valor do guardado, restaurá-lo devolve; o valor usado é o da linha, e o guardado nunca fica abaixo de zero |
+| Economizar | `applySavingLimitAction`, `undoSavingLimitAction`, `saveReserveAction`, `clearReserveAction`, `setReserveReminderAction` | o servidor recalcula tudo (só o limite vem da pessoa); uma transação com trava da pessoa, reserva e orçamento; desfazer recusa se o orçamento ou o aporte mudou depois; o lembrete exige a flag `notificacoes_push` |
+| Tipo de gasto | `setExpenseTypeAction`, `restoreExpenseTypeAction` | só despesa sem parcela, conferindo o dono; `scope`: `entry`, `name` (sem recorrência) ou `series` |
 | Simulador | `saveSimulation`, `deleteSimulation` | |
 | Importação | `analyzeImportAction`, `confirmImportAction` (linhas com `transferWith` opcional; devolve `suggestions`), `undoImportAction` | atrás da flag `importar_extrato`; a transferência confirmada é revalidada com o lançamento travado (mudou, nada é importado); desfazer devolve o lançamento da outra conta (categoria, etiquetas e fatura) e apaga a recorrência sugerida com os pendentes |
 | | `createSuggestedRecurrenceAction`, `undoSuggestedRecurrenceAction` (10 min), `dismissSuggestionAction` | a detecção é refeita no servidor; o lançamento importado vira a primeira ocorrência e só datas depois de hoje são criadas, pendentes |
@@ -1399,7 +1433,7 @@ export async function GET(req: Request) {
 | 3. `syncMarketRates` | busca CDI, Selic e IPCA no SGS/BCB; `upsert` em `market_rates`; `updateTag('rates')` | PK (`index`, `ref_date`) |
 | 3b. `syncHolidays` | feriados nacionais do ano atual e do seguinte na BrasilAPI → `holidays`, cada ano no máximo a cada 30 dias; resposta com menos de 9 feriados válidos é erro e não apaga nada; `revalidateTag('holidays', 'max')` | PK (`scope`, `date`); diff em memória dentro de uma transação por ano |
 | 4. `snapshotBalances` | no 1º dia do mês, grava saldo de fim de mês de cada conta | PK (`account_id`, `on_date`) |
-| 5. `sendReminders` | os avisos ligados por cada pessoa (doc 02 §6.14) → Web Push: Resumo do dia, Contas a vencer, Vencimento em dia não útil, Próxima receita, Gasto fora do padrão, Resumo semanal (segunda) e Resumo mensal (1º dia do mês financeiro; o toque abre `/relatorios/fechamento?mes=` do mês que fechou) | `unique (user_id, dedupe_key)` com `'{tipo}:{data local}'`, reservado antes de enviar |
+| 5. `sendReminders` | os avisos ligados por cada pessoa (doc 02 §6.14) → Web Push: Resumo do dia, Contas a vencer, Vencimento em dia não útil, Próxima receita, Gasto fora do padrão, Resumo semanal (segunda), Resumo mensal (1º dia do mês financeiro; o toque abre `/relatorios/fechamento?mes=` do mês que fechou) e Dia de guardar para a reserva | `unique (user_id, dedupe_key)` com `'{tipo}:{data local}'`, reservado antes de enviar |
 | 6. `purge` | apaga lançamentos com `deleted_at` > 30 dias e avisos lidos há mais de 90 dias (importações e blobs órfãos > 7 dias, quando entrarem) | naturalmente idempotente |
 
 Cada passo processa em lotes com cursor e orçamento de tempo (para em ~240 s e retoma no dia seguinte, registrando no `job_runs`). Com poucas contas (uso pessoal ou familiar) o volume é pequeno; o orçamento de tempo é só uma proteção.
@@ -1414,6 +1448,7 @@ Cada passo processa em lotes com cursor e orçamento de tempo (para em ~240 s e 
 - **Contas a vencer**: cada conta é avisada uma vez antes do vencimento (de hoje até a antecedência escolhida) e uma vez vencida (até 7 dias depois). As chaves avisadas ficam em `payload.itemKeys` dos últimos 14 dias. Com a flag `alerta_dia_nao_util`, a conta que vence em dia não útil leva uma nota ("Cai num sábado: o pagamento costuma passar para seg, 16 nov.") e o aviso de vencida espera o próximo dia útil.
 - **Vencimento em dia não útil** (`non_business_due`, 12/11/2026): só para quem tem a flag `alerta_dia_nao_util` (`availableReminderEvents` em `sendDailyReminders`, na prévia e na contagem da Rotina; o interruptor é ligado por padrão). Candidatas: as Próximas contas (despesas pendentes fora do cartão e faturas com saldo em aberto) até hoje + 7, com `nonBusinessDue`; entra a conta cujo **último dia útil antes** do vencimento é hoje ou já passou, sem passar do vencimento (`selectNonBusinessDueReminders`). Uma vez por conta (`itemKeys` dos últimos 14 dias). `REMINDER_EVENTS` põe o aviso depois de `bills_due`: ele lê o `itemKeys` do Contas a vencer **de hoje** (`coveredToday`) e deixa essas contas de fora, porque o Contas a vencer já leva a nota (um push por conta por dia). Sem sobra, "nada a dizer". Nenhum valor na URL; o toque abre a mesma tela do Contas a vencer.
 - **Gasto fora do padrão** (`unusual_spending`, 14/11/2026; ligado por padrão): a categoria **principal** (a subcategoria soma na mãe) cujo gasto pago nos dias 1..E do período de hoje passa bem da média dos mesmos dias dos 3 períodos anteriores (`categorySpendingTrend` em `src/server/domain/category-trend.ts`, uma consulta; `findUnusualSpending` em `src/lib/finance/category-trend.ts`; regra e limiares em doc 03 §12). Só do 7º dia do período em diante; sem pessoa nenhuma lida além da própria. Um aviso por dia (`dedupe_key` diário) que nomeia **todas** as categorias novas (a de maior diferença no título, as outras no corpo). **Uma vez por categoria e período financeiro**: o `payload.itemKeys` leva `{categoria}:{AAAA-MM}` e o aviso lê as chaves dos últimos 45 dias (`UNUSUAL_SPENDING_LOOKBACK_DAYS`, cobre um período inteiro; aviso dispensado no sino continua contando; reserva devolvida libera a chave). O toque abre o Extrato com a categoria (despesas do período, subcategorias incluídas) ou, com 2 ou mais, Relatórios › Categorias; nenhum valor na URL. A prévia ignora o que já foi avisado. Sem migração: `notifications.type` é texto e as preferências são JSON lido campo a campo.
+- **Dia de guardar para a reserva** (`reserve_payday`; desligado por padrão; `loadReservePayday`): só no dia em que uma conta para gastar tem uma receita de valor maior ou igual ao aporte planejado, com reserva ativa, ainda não atingida, aporte maior que 0 e o planejado do mês ainda não guardado (mês do calendário, como nos aportes da meta). Uma vez por mês financeiro (`itemKeys: ["reserve:AAAA-MM"]`). O toque abre `/planejar/economizar/reserva`. O interruptor, na tela da reserva, só aparece com a flag `notificacoes_push`.
 - **Lotes e prazo**: 4 pessoas por vez; nenhuma pessoa começa depois de 200 s do início do job. Quem ficou de fora conta como `notReached`, o passo termina `partial` e a execução seguinte completa.
 - **`job_runs` só com contagens**: `recipients`, `processed`, `notReached`, `sent` por aviso, `alreadySent`, `nothingToSend`, `undelivered`, `bellOnly` (avisos que ficaram só no sino, "só no sino" na Rotina), `devicesRemoved`, `errors`. Nada de ids, nomes ou valores; erros nos logs só pelo `describeError`. O texto com valores fica só em `notifications.payload` da própria pessoa.
 - **Prévia** (administradores): Ajustes › Notificações › "Enviar prévia dos avisos" (`previewRemindersAction`: `adminAction`, a flag do administrador e 3 por minuto) envia os avisos ligados, com os dados de hoje, só para o aparelho que pediu. Ignora o dia do disparo e o que já foi enviado, e não grava nada.

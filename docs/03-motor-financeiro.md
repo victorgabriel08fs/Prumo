@@ -614,6 +614,8 @@ Rollover (opcional por orçamento): sobra (ou excesso) do mês anterior soma ao 
 
 **Fechamento do mês** (tarefa 20, `month-closing.ts`; só leitura, nada é gravado): sobra = receitas pagas − despesas pagas do período financeiro que terminou (a mesma conta do Resumo mensal; transferências, pagamento de fatura, ajustes, pendentes e apagados ficam de fora). "Falta guardar" = max(0, sobra − líquido transferido para as caixinhas próprias, arquivadas também, do início do período até hoje); resgate subtrai, caixinha para caixinha se anula, pendente e apagado não contam, e receita lançada direto na caixinha ou rendimento não são "guardado". Orçamento estourado = pago > orçado (subcategoria soma na mãe). Sugestão de orçamento = média dos 3 últimos períodos (o fechado e os 2 anteriores, por categoria principal, `round(total / 3)`) arredondada para cima a R$ 10; sem média ou arredondada para zero, não há sugestão. Só o último mês fechado tem sugestão, "guardar a sobra", assinaturas e parcelas.
 
+**Gasto variável** (humor × dinheiro e afins): vale o Tipo de gasto (§16.5), não mais só "tem recorrência". Variável é o que o tipo diz; recorrente é o resto da despesa (fixas e parcelas).
+
 **Retrospectiva do mês** (`month-recap.ts`; só leitura): reaproveita o fechamento e acrescenta, do período fechado, as categorias principais (mesma regra de `categoryBreakdown`: só pagos, subcategoria soma na mãe; as 5 maiores e o resto somado), o maior gasto (`biggestExpenses` com a janela do mês: despesa paga, sem transferência, ajuste, pendente nem apagado) e o gasto pago de cada dia (`dailySpending`). O convite do Início vale do dia 1 ao 7 do período financeiro atual, se o mês que fechou teve receita ou despesa paga.
 
 **Relatório por etiqueta** (tarefa 18, `tag-report.ts`): `tagBreakdown` e `tagDetail` somam só lançamentos pagos de despesa e receita, não excluídos, pela data da compra (competência), sem transferências nem ajustes, com `transactions.user_id` e `tags.user_id` iguais ao da pessoa. Um lançamento com duas etiquetas entra no total de cada uma, então a soma das etiquetas pode passar do total do período. Despesas aparecem positivas, receitas à parte. Etiqueta arquivada continua no relatório.
@@ -702,6 +704,8 @@ Ferramentas: Vitest 5 + fast-check 4. Cobertura mínima de 95% em `lib/finance`.
 - Dias úteis (1900–2199): a Páscoa é sempre domingo entre 22/mar e 25/abr; `nextBusinessDay(d)` é posterior, útil e todo dia entre os dois é não útil (simétrico em `previousBusinessDay`); `nonBusinessDue(d) === null` se e só se `d` é útil; as datas de feriado de um ano são únicas e ordenadas; nenhuma sequência de dias não úteis passa de 4; `calendarYearsFor` cobre 31/12 e 01/01. Casos exatos: feriados de 2026 e 2027, Carnaval, Sexta-feira Santa, Corpus Christi, 31/12, 20/11 só desde 2024 e Quarta-feira de Cinzas e 24/12 úteis.
 - Comparação (`comparison.test.ts`): diferença = atual − base; razão `null` ⇔ base 0; trocar os lados nega a diferença e inverte a direção; sem filtro, a soma dos itens = o total; itens ordenados por \|diferença\| não crescente, chaves únicas, e com `limit` são o prefixo da lista inteira; janelas: começam no início do período, terminam em min(hoje, fim), a anterior nunca passa do fim do período anterior (início 1–28, datas 1900–2199).
 - Gasto por dia por conta (`spendable-by-account.test.ts`): por dia, Σ das séries das contas + sem conta = `dailyCashFlow` agregado (transferências em pares −x/+x); Σ das partes de fatura = Σ em aberto, cada parte > 0 e só em contas para gastar; sem parte sem conta, Σ dos saldos por conta ≤ total; uma conta só = `spendablePerDayByDay`; `unassignedCardIds` se e somente se há parte sem conta vencendo até o fim; `invoicePayer` com conta escolhida nunca cai para o último pagamento.
+
+- Economizar (`savings.test.ts`): o total é a soma das economias; a ordem de entrada não muda o resultado; toda oportunidade tem economia > 0; aplicar o mesmo limite duas vezes é uma; o aporte nunca é negativo; os percentuais somam 100 ou 0; mais dinheiro não cobre menos meses.
 
 ---
 
@@ -844,3 +848,46 @@ Sem tanque, km/l médio ou tanque cheio até o odômetro de agora, ou se a estim
 | C | 10.420 | 15 | R$ 88,50 | cheio |
 
 Trecho A → C: 420 km / 35 l = **12,0 km/l**; custo 20 650 ¢ / 420 km = **49,17 ¢/km**; preço médio **5900** millis; com tanque de 44 l, autonomia real 12 · 44 = 528 km e erro (560 − 528) / 528 = **+6,06%**. Viagem de 300 km a 12 km/l e R$ 5,899/l: 25 000 ml e **R$ 147,48**. Etanol 4,090 × gasolina 5,890: razão 0,6944 → etanol (regra dos 70%); com 8,5 e 12 km/l medidos, limiar 0,7083 → etanol.
+
+---
+
+## 16. Economizar e Tipo de gasto
+
+Funções puras em `src/lib/finance/savings.ts`, centavos inteiros; entrada inválida lança `RangeError`.
+
+### 16.1 Oportunidades
+
+- Base: gasto **variável pago** da categoria principal no último mês fechado, contra a média dos 3 anteriores, `round(soma / 3)`, meses sem gasto incluídos.
+- Entra só se valem as quatro: gasto em pelo menos 2 dos 3 meses; média de pelo menos R$ 50,00; excesso de pelo menos R$ 30,00; excesso de pelo menos 15% da média.
+- Limite sugerido = média arredondada para cima a R$ 10. Economia = último mês − limite sugerido.
+- Ordem: maior economia, depois id. O total é a soma das economias mostradas.
+- Exige 4 meses fechados completos (o primeiro começa em ou depois do primeiro registro). Sem categoria, não há oportunidade.
+
+### 16.2 Aplicar um limite
+
+- Faixa: de R$ 10 até a base (o maior entre o último mês e a base já aplicada), em passos de R$ 10.
+- `base = max(base já aplicada, último mês)`; `economia = max(0, base − limite)`, ou 0 sem reserva; `aporte = max(0, aporte − economia anterior + economia)`. Reaplicar substitui, não soma.
+- `orçamento = limite + fixas e parcelas da categoria no mês de destino`, porque o orçamento conta tudo.
+- Mês de destino: até o 10º dia do mês financeiro, o atual; depois, o próximo.
+- Categoria com limite no mês atual ou no próximo sai do total e aparece como "Limite aplicado".
+
+### 16.3 Custo do mês
+
+`custo = fixas de hoje + média das variáveis`. Parcelas ficam de fora porque acabam.
+
+- Fixas de hoje: recorrências de despesa do tipo fixa, nem pausadas nem encerradas, por mês e arredondadas por regra (diária ×365/12, semanal ×52/12, mensal ×1, anual ÷12, tudo ÷ intervalo), mais a média dos lançamentos fixos sem recorrência.
+- Médias sobre os últimos `min(3, completos)` meses fechados. Só o nome de uma recorrência **fixa ativa** é tirado das médias, para o mesmo gasto não contar duas vezes.
+- Sem mês fechado completo, não há custo: a pessoa informa quanto custa o mês.
+
+### 16.4 Reserva
+
+- Alvo = custo × meses (1, 3 ou 6), arredondado para cima a R$ 100. Meses cobertos = guardado ÷ custo, truncado a 1 casa. A barra segue os meses cobertos pelo custo de hoje, não a razão com o alvo gravado.
+- "Atualizar o alvo" quando o alvo recalculado difere do atual em 10% ou mais.
+- Duas projeções (`projectGoal`): com o aporte planejado e somando o total das oportunidades.
+- "Já guardado este mês" usa o mês do calendário, como os aportes da meta. Aporte só somado ao guardado não tem data e não conta.
+
+### 16.5 Tipo de gasto
+
+A regra é única, em SQL (`src/server/domain/expense-type.ts`), nesta ordem: parcela; correção do lançamento; correção do nome (só sem recorrência); correção da série; tem recorrência = fixa; senão, variável. O nome é comparado sem caixa, acento e espaços nas pontas. Parcela não se corrige.
+
+A composição (`expenseMix`) divide fixas, parcelas e variáveis em percentuais inteiros por maior resto (somam 100; total 0 dá tudo 0).

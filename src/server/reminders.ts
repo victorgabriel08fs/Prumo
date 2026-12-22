@@ -26,6 +26,7 @@ import {
   monthlySummaryMessage,
   nonBusinessDueMessage,
   type ReminderMessage,
+  reservePaydayMessage,
   unusualSpendingMessage,
   weeklySummaryMessage,
 } from "@/lib/notifications/messages";
@@ -61,6 +62,7 @@ import {
   loadDailySummary,
   loadIncomeCountdown,
   loadMonthlySummary,
+  loadReservePayday,
   loadUnusualSpending,
   loadWeeklySummary,
   periodMonthOf,
@@ -92,6 +94,7 @@ const PUSH_OPTIONS: Record<ReminderEvent, { tag: string; ttlSeconds: number }> =
       tag: "gasto-fora-do-padrao",
       ttlSeconds: 24 * HOUR_SECONDS,
     },
+    reserve_payday: { tag: "reserva", ttlSeconds: 24 * HOUR_SECONDS },
   };
 
 /** A notice ready to send: the texts, where a tap leads, the items it names. */
@@ -275,6 +278,37 @@ async function unusualSpendingReminder(
   };
 }
 
+/** Longer than a month: covers every notice of the current one. */
+const RESERVE_LOOKBACK_DAYS = 40;
+
+/**
+ * Lembrete da reserva, once per calendar month (`itemKeys`). The preview
+ * shows it on any day.
+ */
+async function reservePaydayReminder(
+  ctx: UserContext,
+  options: MessageOptions,
+  now: Date,
+  preview: boolean,
+): Promise<Reminder | null> {
+  const key = `reserve:${ctx.todayIso.slice(0, 7)}`;
+  if (!preview) {
+    const announced = await recentItemKeys(
+      ctx.userId,
+      new Date(now.getTime() - RESERVE_LOOKBACK_DAYS * DAY_MS),
+      "reserve_payday",
+    );
+    if (announced.has(key)) return null;
+  }
+  const input = await loadReservePayday(ctx, { onPayday: !preview });
+  if (!input) return null;
+  return {
+    ...reservePaydayMessage(input, options),
+    url: "/planejar/economizar/reserva",
+    itemKeys: [key],
+  };
+}
+
 /** Days ahead the preview looks for an income. */
 const PREVIEW_INCOME_HORIZON_DAYS = 60;
 
@@ -347,6 +381,8 @@ async function buildReminder(
     }
     case "unusual_spending":
       return unusualSpendingReminder(ctx, options, now, preview);
+    case "reserve_payday":
+      return reservePaydayReminder(ctx, options, now, preview);
   }
 }
 
@@ -384,6 +420,7 @@ function emptyReport(): RemindersReport {
       weekly_summary: 0,
       monthly_summary: 0,
       unusual_spending: 0,
+      reserve_payday: 0,
     },
     alreadySent: 0,
     nothingToSend: 0,

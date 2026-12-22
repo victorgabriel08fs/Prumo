@@ -30,6 +30,7 @@ describe("home blocks catalog", () => {
     expect(DEFAULT_HOME_ORDER).toEqual([
       "balance",
       "month-totals",
+      "savings",
       "budget",
       "upcoming-bills",
       "accounts",

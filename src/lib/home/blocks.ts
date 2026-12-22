@@ -50,6 +50,16 @@ export const HOME_BLOCKS = {
     weight: 126,
     since: "2026-11-02",
   },
+  savings: {
+    label: "Economizar",
+    description:
+      "A reserva de emergência e o limite que está perto de estourar.",
+    errorTitle: "Não deu para carregar a economia",
+    size: "narrow",
+    inDefault: true,
+    weight: 220,
+    since: "2026-12-22",
+  },
   budget: {
     label: "Orçamento",
     description: "Quanto do orçamento já foi e o ritmo do mês.",
@@ -214,6 +224,7 @@ export const HOME_BLOCK_IDS = Object.keys(HOME_BLOCKS) as HomeBlockId[];
  */
 export const MOVABLE_HOME_BLOCK_IDS = [
   "month-totals",
+  "savings",
   "budget",
   "upcoming-bills",
   "accounts",

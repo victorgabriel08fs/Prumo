@@ -3,7 +3,18 @@
 // person at a time. No texts here (src/lib/notifications/messages.ts) and
 // no sending (src/server/reminders.ts). The job has no session: every read
 // takes the person's own context, a new one per person.
-import { and, between, count, eq, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  between,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   addDays,
   type CategoryTrend,
@@ -12,7 +23,6 @@ import {
   daysBetween,
   findUnusualSpending,
   iso,
-  isSpendableAccount,
   type Period,
   parse,
   periodContaining,
@@ -34,11 +44,11 @@ import {
 import {
   closedPeriod,
   INCOME_HORIZON_DAYS,
-  pickNextIncome,
   previousWeek,
 } from "@/lib/notifications/schedule";
 import { db } from "@/server/db/client";
 import {
+  goals,
   pushSubscriptions,
   transactions,
   user,
@@ -53,6 +63,7 @@ import {
   toRange,
   type UserContext,
 } from "./context";
+import { getGoal } from "./goals";
 
 export { periodMonthOf };
 
@@ -62,8 +73,10 @@ import {
   type UpcomingItem,
   withNonBusinessDue,
 } from "./dashboard";
+import { nextIncome } from "./next-income";
 import { categoryBreakdown } from "./reports";
-import { accountsOf, pendingUntil, spendableAccountsOf } from "./request-reads";
+import { spendableAccountsOf } from "./request-reads";
+import { reserveContributions } from "./reserve";
 import { periodTotals } from "./transactions";
 
 export type ReminderRecipient = {
@@ -170,29 +183,15 @@ export async function loadBillCandidates(
 }
 
 /**
- * Próxima receita: the soonest pending income in an account of the Saldo
- * from tomorrow up to `horizonDays`, and how much can be spent per day
- * until then (the forecast up to the day before it, over the days from
- * today to that day).
+ * Próxima receita: the next income (`nextIncome`) and how much can be spent
+ * per day until then (the forecast up to the day before it, over the days
+ * from today to that day).
  */
 export async function loadIncomeCountdown(
   ctx: UserContext,
   horizonDays: number = INCOME_HORIZON_DAYS,
 ): Promise<IncomeCountdownInput | null> {
-  const [accounts, pending] = await Promise.all([
-    accountsOf(ctx),
-    pendingUntil(ctx, iso(addDays(ctx.today, horizonDays))),
-  ]);
-  const liquidIds = new Set(
-    accounts.filter(isSpendableAccount).map((account) => account.id),
-  );
-  const next = pickNextIncome(
-    pending.filter(
-      (entry) => entry.kind === "income" && liquidIds.has(entry.accountId),
-    ),
-    ctx.todayIso,
-    horizonDays,
-  );
+  const next = await nextIncome(ctx, horizonDays);
   if (!next) return null;
   const date = parse(next.occurredOn);
   const [{ forecast }, budgets] = await Promise.all([
@@ -212,6 +211,57 @@ export async function loadIncomeCountdown(
     ),
     hasBudget: budgets.total !== null,
   };
+}
+
+/**
+ * Lembrete da reserva: the contribution planned, when there is a reserve not
+ * yet complete and this calendar month's contributions (the ones of the
+ * reserve's screen) do not reach it. With `onPayday`, also only when an
+ * income of at least that amount is dated today in an account of the Saldo,
+ * received or still expected.
+ */
+export async function loadReservePayday(
+  ctx: UserContext,
+  { onPayday = true }: { onPayday?: boolean } = {},
+): Promise<{ plannedCents: number } | null> {
+  const [row] = await db
+    .select({ id: goals.id })
+    .from(goals)
+    .where(
+      and(
+        eq(goals.userId, ctx.userId),
+        isNotNull(goals.reserveMonths),
+        isNull(goals.archivedAt),
+      ),
+    );
+  if (!row) return null;
+  const goal = await getGoal(ctx, row.id);
+  if (!goal || goal.monthlyPlanCents <= 0) return null;
+  if (goal.currentCents >= goal.targetCents) return null;
+  const plannedCents = goal.monthlyPlanCents;
+  if (onPayday) {
+    const liquid = (await spendableAccountsOf(ctx)).map(
+      (account) => account.id,
+    );
+    if (liquid.length === 0) return null;
+    const [income] = await db
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, ctx.userId),
+          isNull(transactions.deletedAt),
+          eq(transactions.kind, "income"),
+          eq(transactions.occurredOn, ctx.todayIso),
+          inArray(transactions.accountId, liquid),
+          gte(transactions.amountCents, plannedCents),
+        ),
+      )
+      .limit(1);
+    if (!income) return null;
+  }
+  const saved = (await reserveContributions(ctx, goal)).at(-1)?.cents ?? 0;
+  return saved >= plannedCents ? null : { plannedCents };
 }
 
 /** Weeks of history the weekly summary compares with. */

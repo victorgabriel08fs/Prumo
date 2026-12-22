@@ -93,6 +93,7 @@ describe("visibleNotificationTypes", () => {
       "income_countdown",
       "monthly_summary",
       "non_business_due",
+      "reserve_payday",
       "unusual_spending",
       "weekly_summary",
     ]);

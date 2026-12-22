@@ -168,3 +168,14 @@ describe("SubscriptionsInvite", () => {
     expect(text).toContain("Adicionar gasto");
   });
 });
+
+describe("rowLabel in discreet mode", () => {
+  it("names the row without any amount", () => {
+    const label = rowLabel(item({ increaseCents: 500 }), TODAY, {
+      hideValues: true,
+    });
+    expect(label).toContain("valor oculto por mês");
+    expect(label).toContain("subiu valor oculto");
+    expect(label).not.toContain("R$");
+  });
+});

@@ -353,6 +353,8 @@ describe("DayExpenses", () => {
     notes: null,
     tags: [],
     goalId: null,
+    expenseType: "variable",
+    expenseTypeSource: null,
     dateLocked: false,
   });
 

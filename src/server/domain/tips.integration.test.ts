@@ -224,6 +224,7 @@ describe("tips per user", () => {
     ).toEqual([
       "pagar-varios-de-uma-vez",
       "importacao-mais-esperta",
+      "novidade-economizar",
       "nova-transacao-layout",
       "novidade-aporte-de-uma-conta",
       "novidade-exportar-e-excluir",

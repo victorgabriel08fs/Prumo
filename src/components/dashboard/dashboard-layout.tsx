@@ -435,6 +435,12 @@ export function HomeBlockSkeleton({
           </div>
         </div>
       );
+    case "savings":
+      return (
+        <div className="@container">
+          <Skeleton className="h-36 rounded-card @max-[12rem]:h-102" />
+        </div>
+      );
     case "budget":
       return (
         <div className="@container">

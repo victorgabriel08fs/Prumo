@@ -1,6 +1,13 @@
 "use client";
 
-import { Archive, ChevronRight, CircleCheck, Pencil, Plus } from "lucide-react";
+import {
+  Archive,
+  ChevronRight,
+  CircleCheck,
+  Pencil,
+  PiggyBank,
+  Plus,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
@@ -25,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { usePrivacyStore } from "@/stores/privacy";
 import { useSheetTarget } from "../form/use-sheet";
 import { type MarketRatesView, marketRateLabel } from "../market";
+import { RESERVE_HREF } from "../savings/model";
 import { ContributeSheet, type ContributionSource } from "./contribute-sheet";
 import {
   type ChartPoint,
@@ -53,6 +61,8 @@ export type GoalDetailData = GoalCardData & {
   monthlyRate: number;
   /** Linked to an active account: "Aportar" is a transfer into it. */
   linked: boolean;
+  /** Marked as the emergency reserve: links to its screen. */
+  isReserve?: boolean;
 };
 
 type GoalDetailViewProps = {
@@ -150,6 +160,15 @@ export function GoalDetailView({
           </>
         }
       />
+
+      {goal.isReserve ? (
+        <Button asChild variant="tonal" className="self-start">
+          <Link href={RESERVE_HREF}>
+            <PiggyBank aria-hidden="true" />
+            Ver reserva
+          </Link>
+        </Button>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <GoalHero
