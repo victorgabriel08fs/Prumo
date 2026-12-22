@@ -27,6 +27,7 @@ const base: StatementItem = {
     { id: "g2", name: "mês", archived: false },
   ],
   goalId: null,
+  dateLocked: false,
 };
 
 describe("fieldPatch", () => {

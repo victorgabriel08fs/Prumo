@@ -39,8 +39,8 @@ export function paymentDateChoices(
   };
 }
 
-/** Credit-card, goal-contribution and installment entries are paid right away. */
-export function canAskPaymentDate(item: {
+/** What decides whether an entry's date may follow the payment. */
+export type MovableEntry = {
   invoiceId?: string | null;
   goalId?: string | null;
   installment?: unknown;
@@ -48,7 +48,10 @@ export function canAskPaymentDate(item: {
   accountType?: string | null;
   /** Already known to be paid on its own day (a flag computed on the server). */
   dateLocked?: boolean;
-}): boolean {
+};
+
+/** Credit-card, goal-contribution and installment entries are paid right away. */
+export function canAskPaymentDate(item: MovableEntry): boolean {
   return !(
     item.dateLocked ||
     item.invoiceId ||
@@ -72,4 +75,42 @@ export function resolvePaymentDate(
         ? today
         : (other ?? today);
   return date > today ? today : date;
+}
+
+/** One entry of a batch marked as paid together. */
+export type BatchEntry = MovableEntry & { occurredOn: string };
+
+const asksDate = (item: BatchEntry, today: string) =>
+  canAskPaymentDate(item) && item.occurredOn !== today;
+
+/**
+ * The choices for paying several entries at once, or `null` when none of them
+ * has a date to ask about (all paid right away). "record" stands for each
+ * entry's own day and is suggested only when every one of them is a fixed bill.
+ */
+export function batchPaymentDateChoices(
+  items: readonly (BatchEntry & { recurring: boolean })[],
+  today: string,
+): PaymentDateChoices | null {
+  const asked = items.filter((item) => asksDate(item, today));
+  if (asked.length === 0) return null;
+  if (asked.every((item) => item.occurredOn > today))
+    return { options: ["today", "other"], suggested: "today" };
+  return {
+    options: ["record", "today", "other"],
+    suggested: suggestedPaymentChoice(asked.every((item) => item.recurring)),
+  };
+}
+
+/**
+ * The date an entry of a batch takes when paid, or `null` when it keeps its
+ * own. `paidOn` null means "each one on its record's day", today at the latest.
+ */
+export function batchPaidOn(
+  item: BatchEntry,
+  paidOn: string | null,
+  today: string,
+): string | null {
+  if (!asksDate(item, today)) return null;
+  return paidOn ?? (item.occurredOn < today ? item.occurredOn : today);
 }
