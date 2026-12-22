@@ -32,7 +32,8 @@ export type StripDay = {
 /**
  * "Dia a dia": seven equal columns, Monday first: the day, the mood, a bar of
  * the spending (against the highest day), the habits done and a pen when the
- * Diário was written. Days still to come are faded and empty. Each column is
+ * Diário was written. Days still to come are muted (a token with measured
+ * contrast, never opacity) and empty. Each column is
  * one sentence for screen readers; the amount goes in a Money that privacy
  * mode masks.
  */
@@ -65,7 +66,7 @@ export function WeekStrip({
               key={entry.day}
               className="flex min-w-0 flex-col items-center gap-1.5"
               initial={{ opacity: 0, y: reduce ? 0 : LIST_RISE_PX }}
-              animate={{ opacity: future ? 0.4 : 1, y: 0 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={
                 reduce
                   ? { duration: REDUCED_FADE_MS / 1000 }
@@ -79,7 +80,11 @@ export function WeekStrip({
                 <span
                   className={cn(
                     "text-caption",
-                    isToday ? "font-semibold text-primary" : "text-fg-2",
+                    isToday
+                      ? "font-semibold text-primary"
+                      : future
+                        ? "text-fg-3"
+                        : "text-fg-2",
                   )}
                 >
                   {WEEKDAY_SHORT[dayOfWeek(parse(entry.day))]}
@@ -87,7 +92,11 @@ export function WeekStrip({
                 <span
                   className={cn(
                     "text-callout tabular-nums",
-                    isToday ? "font-semibold text-primary" : "text-fg",
+                    isToday
+                      ? "font-semibold text-primary"
+                      : future
+                        ? "text-fg-3"
+                        : "text-fg",
                   )}
                 >
                   {parse(entry.day).day}
