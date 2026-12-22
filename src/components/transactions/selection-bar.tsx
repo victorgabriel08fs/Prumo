@@ -1,9 +1,14 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { BatchPaidResult } from "@/server/domain/transactions";
 
 /**
  * The actions on the selected "Agendados" (doc 02 §6.4), above the tab bar
- * while the section is on screen.
+ * while the section is on screen. Where it would take over a third of the
+ * screen (large text) it stays at the end of the section instead. While stuck,
+ * its height goes to `--selection-bar-h` on the section, so a focused row is
+ * scrolled clear of it.
  */
 export function SelectionBar({
   count,
@@ -20,8 +25,44 @@ export function SelectionBar({
   onCancel: () => void;
   onPay: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [loose, setLoose] = useState(false);
+
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    const section = bar?.parentElement;
+    if (!bar || !section) return;
+    const measure = () => {
+      const tall = bar.offsetHeight > window.innerHeight / 3;
+      setLoose(tall);
+      section.style.setProperty(
+        "--selection-bar-h",
+        `${tall ? 0 : bar.offsetHeight}px`,
+      );
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(measure);
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      section.style.removeProperty("--selection-bar-h");
+    };
+  }, []);
+
   return (
-    <div className="sticky bottom-[calc(var(--tab-bar-h)+env(safe-area-inset-bottom)+0.75rem)] z-10 mt-3 lg:bottom-6">
+    <div
+      ref={ref}
+      className={cn(
+        "z-10 mt-3",
+        !loose &&
+          "sticky bottom-[calc(var(--tab-bar-h)+env(safe-area-inset-bottom)+0.75rem)] lg:bottom-6",
+      )}
+    >
       <div className="flex flex-col gap-2 rounded-card bg-surface p-3 shadow-dialog sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 px-1 sm:flex-1">
           <p className="text-callout text-fg-2 tabular-nums" aria-live="polite">

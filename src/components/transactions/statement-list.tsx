@@ -157,6 +157,22 @@ export function StatementList({
     }
   }, [selecting, scheduledId]);
 
+  // The last one paid: "Agendados" goes away with the control in focus.
+  const scheduledCount = splitScheduled(items).scheduled.length;
+  const hadScheduled = useRef(scheduledCount > 0);
+  useEffect(() => {
+    const had = hadScheduled.current;
+    hadScheduled.current = scheduledCount > 0;
+    if (!had || scheduledCount > 0) return;
+    // The payment sheet may still be closing, with the focus inside it.
+    const active = document.activeElement;
+    if (
+      active === document.body ||
+      active?.closest('[role="dialog"][data-state="closed"]')
+    )
+      root.current?.focus({ preventScroll: true });
+  }, [scheduledCount]);
+
   const selectedId = selected?.id;
   // The open entry left the list (moved to another month, deleted elsewhere).
   useEffect(() => {
@@ -550,6 +566,8 @@ export function RowList({
               className={cn(
                 ROW_OVERLAY,
                 "size-full cursor-pointer appearance-none",
+                // Focused, it stops above the selection bar and the tab bar.
+                "scroll-mb-[calc(var(--tab-bar-h)+env(safe-area-inset-bottom)+var(--selection-bar-h,0px)+1.5rem)]",
               )}
             />
           ) : (

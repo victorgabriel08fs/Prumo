@@ -98,6 +98,7 @@ export function PaymentDateSheet({
       <SheetContent
         title="Quando foi o pagamento?"
         description={description}
+        flowFooter
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           suggestedRef.current?.focus();
@@ -140,10 +141,13 @@ export function PaymentDateSheet({
                 }}
                 className="size-5 shrink-0 accent-primary"
               />
-              <span className="min-w-0 flex-1">{labels[option]}</span>
-              {option === choices.suggested ? (
-                <Badge tone="primary">Sugerido</Badge>
-              ) : null}
+              {/* With large text the badge goes below, not squeezing it. */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="flex-1">{labels[option]}</span>
+                {option === choices.suggested ? (
+                  <Badge tone="primary">Sugerido</Badge>
+                ) : null}
+              </span>
             </label>
           ))}
           {batch?.hasFuture && choice === "record" ? (
