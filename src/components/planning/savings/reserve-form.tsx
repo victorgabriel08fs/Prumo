@@ -216,6 +216,7 @@ export function ReserveForm({
                   key={item.label}
                   variant="secondary"
                   size="sm"
+                  className="max-w-full shrink flex-wrap"
                   aria-pressed={plan === item.cents}
                   onClick={() => setPlan(item.cents)}
                 >
@@ -230,6 +231,7 @@ export function ReserveForm({
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-goal`}>Onde fica</Label>
           <NativeSelect
+            className="min-w-0 max-w-full"
             id={`${id}-goal`}
             value={goalId}
             onChange={(event) => {
@@ -267,6 +269,7 @@ export function ReserveForm({
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-account`}>Conta (opcional)</Label>
               <NativeSelect
+                className="min-w-0 max-w-full"
                 id={`${id}-account`}
                 value={accountId}
                 onChange={(event) => setAccountId(event.target.value)}

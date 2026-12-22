@@ -63,3 +63,16 @@ export function expenseTypeDone(
   if (type === null) return `${description} voltou ao automático`;
   return `${description} agora conta como ${EXPENSE_TYPE_LABEL[type].toLowerCase()}`;
 }
+
+/**
+ * The three types in the order of bars, columns and legends, with the colors
+ * of Fixas e variáveis and Economizar. Azul, água and laranja: the neighbors
+ * stay apart for colorblind eyes in both themes (amarelo beside laranja does
+ * not). Água is 2,8:1 on the light card, so every value is also written and
+ * there is a table (doc 02 §9).
+ */
+export const EXPENSE_TYPE_SERIES = [
+  { key: "fixed", label: "Fixas", color: "var(--chart-1)" },
+  { key: "installment", label: "Parcelas", color: "var(--chart-3)" },
+  { key: "variable", label: "Variáveis", color: "var(--chart-2)" },
+] as const;

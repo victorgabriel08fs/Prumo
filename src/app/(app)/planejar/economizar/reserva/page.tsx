@@ -5,7 +5,7 @@ import { SAVINGS_HREF } from "@/components/planning/savings/model";
 import { ReserveForm } from "@/components/planning/savings/reserve-form";
 import { ReserveReminder } from "@/components/planning/savings/reserve-reminder";
 import { ReserveView } from "@/components/planning/savings/reserve-view";
-import { StackedSkeleton } from "@/components/planning/savings/skeletons";
+import { ReserveSkeleton } from "@/components/planning/savings/skeletons";
 import { isBenefitType, toYearMonth } from "@/lib/finance";
 import { requireUser } from "@/server/dal";
 import { getUserContext } from "@/server/domain/context";
@@ -21,7 +21,7 @@ export default function ReservaPage({
 }: PageProps<"/planejar/economizar/reserva">) {
   return (
     <div className="flex flex-col gap-4">
-      <Suspense fallback={<StackedSkeleton />}>
+      <Suspense fallback={<ReserveSkeleton />}>
         <Reserve searchParams={searchParams} />
       </Suspense>
     </div>

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { SAVINGS_HREF } from "@/components/planning/savings/model";
 import { OpportunityView } from "@/components/planning/savings/opportunity-view";
-import { StackedSkeleton } from "@/components/planning/savings/skeletons";
+import { OpportunitySkeleton } from "@/components/planning/savings/skeletons";
 import { Button } from "@/components/ui/button";
 import { toYearMonth } from "@/lib/finance";
 import { requireUser } from "@/server/dal";
@@ -23,7 +23,7 @@ export default function OpportunityPage({
 }: PageProps<"/planejar/economizar/[categoryId]">) {
   return (
     <div className="flex flex-col gap-4">
-      <Suspense fallback={<StackedSkeleton />}>
+      <Suspense fallback={<OpportunitySkeleton />}>
         <Opportunity params={params} />
       </Suspense>
     </div>

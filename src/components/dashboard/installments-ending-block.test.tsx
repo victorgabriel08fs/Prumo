@@ -79,7 +79,7 @@ describe("InstallmentsEndingBlock", () => {
     for (const it of items)
       expect(html).toContain(`href="/extrato?q=${it.planId}"`);
     expect(html).toMatch(
-      /aria-label="Tênis, parcela 3 de 6, faltam 4 parcelas, acaba em março de 2027, restam [^"]+; abrir no Extrato"/,
+      /data-privacy-value="" class="sr-only">Tênis, parcela 3 de 6, faltam 4 parcelas, acaba em março de 2027, restam [^"]+; abrir no Extrato<\/span><span data-privacy-mask="" class="sr-only">Tênis, [^<]*restam valor oculto;/,
     );
   });
 

@@ -131,25 +131,29 @@ export function ExpenseMonthsCard({
         ) : null}
         <ChartViewSwitch
           chart={
-            <GroupedColumnChart
-              label="Fixas, parcelas e variáveis por mês; escolha um mês para ver os valores"
-              series={EXPENSE_TYPE_SERIES}
-              groups={months.map((item) => ({
-                key: item.month,
-                label: monthAbbrev(item.month),
-                values: EXPENSE_TYPE_SERIES.map((series) =>
-                  mixCents(item, series.key),
-                ),
-              }))}
-              selected={selected}
-              onSelect={setSelected}
-              ticks={ticks}
-              formatTick={(value) => <Masked>{axisMoneyLabel(value)}</Masked>}
-              describeGroup={(index, hideValues) => {
-                const item = months[index];
-                return item ? mixMonthLabel(item, { hideValues }) : "";
-              }}
-            />
+            // Large text: the bars keep their width and the months scroll.
+            <div className="@container overflow-x-auto">
+              <GroupedColumnChart
+                className="@max-tight:min-w-[360px]"
+                label="Fixas, parcelas e variáveis por mês; escolha um mês para ver os valores"
+                series={EXPENSE_TYPE_SERIES}
+                groups={months.map((item) => ({
+                  key: item.month,
+                  label: monthAbbrev(item.month),
+                  values: EXPENSE_TYPE_SERIES.map((series) =>
+                    mixCents(item, series.key),
+                  ),
+                }))}
+                selected={selected}
+                onSelect={setSelected}
+                ticks={ticks}
+                formatTick={(value) => <Masked>{axisMoneyLabel(value)}</Masked>}
+                describeGroup={(index, hideValues) => {
+                  const item = months[index];
+                  return item ? mixMonthLabel(item, { hideValues }) : "";
+                }}
+              />
+            </div>
           }
           table={
             <DataTable
@@ -299,7 +303,7 @@ export function ItemRow({
         <Icon className="size-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
-        <span className="min-w-0">
+        <span className="min-w-0 flex-[1_1_8rem]">
           <span className="block wrap-break-word text-body font-semibold text-fg">
             {item.description}
           </span>

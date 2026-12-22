@@ -1,5 +1,6 @@
 import { Repeat, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { HIDDEN_VALUE } from "@/components/charts/format";
 import { Money, spokenAmount } from "@/components/money/money";
 import { QuickAddButton } from "@/components/quick-add/quick-add-trigger";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,8 @@ import type { MonthlySubscriptions } from "@/server/domain/subscriptions";
 import { BlockInvite } from "./block-invite";
 
 type SubscriptionsBlockProps = {
+  /** Economizar renames it: the list includes rent and the like. */
+  title?: string;
   summary: MonthlySubscriptions;
   /** `YYYY-MM-DD` in the user's time zone. */
   today: string;
@@ -36,7 +39,12 @@ export function nextDebitText(nextOn: string, today: string): string {
 }
 
 /** The link's accessible name: the row said out loud, amounts included. */
-export function rowLabel(item: Subscription, today: string): string {
+export function rowLabel(
+  item: Subscription,
+  today: string,
+  { hideValues = false }: { hideValues?: boolean } = {},
+): string {
+  const amount = (cents: number) => (hideValues ? HIDDEN_VALUE : spoken(cents));
   const diff = daysBetween(parse(today), parse(item.nextOn));
   const when =
     diff <= 0
@@ -46,11 +54,11 @@ export function rowLabel(item: Subscription, today: string): string {
         : `em ${fullDateLabel(item.nextOn)}`;
   return [
     item.description,
-    `${spoken(item.amountCents)} por mês`,
+    `${amount(item.amountCents)} por mês`,
     `próximo débito ${when}`,
     item.accountName,
     item.increaseCents > 0
-      ? `subiu ${spoken(item.increaseCents)}${
+      ? `subiu ${amount(item.increaseCents)}${
           item.previousOn
             ? ` desde ${monthNameLabel(item.previousOn.slice(0, 7))}`
             : ""
@@ -82,6 +90,7 @@ export function SubscriptionsBlock({
   summary,
   today,
   hrefFor,
+  title = "Assinaturas do mês",
 }: SubscriptionsBlockProps) {
   const hidden = summary.totalCount - summary.items.length;
   return (
@@ -89,7 +98,7 @@ export function SubscriptionsBlock({
       <section aria-labelledby="inicio-assinaturas">
         <div className="flex flex-col">
           <h2 id="inicio-assinaturas" className="text-headline text-fg">
-            Assinaturas do mês
+            {title}
           </h2>
           <p className="text-caption text-fg-3">
             Somam{" "}
@@ -111,10 +120,17 @@ export function SubscriptionsBlock({
                 <p className="truncate text-body text-fg">
                   <Link
                     href={hrefFor(item)}
-                    aria-label={rowLabel(item, today)}
                     className="outline-0 after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
                   >
-                    {item.description}
+                    {/* The name, from the content: privacy mode (CSS)
+                        swaps it for the one without amounts. */}
+                    <span aria-hidden="true">{item.description}</span>
+                    <span data-privacy-value="" className="sr-only">
+                      {rowLabel(item, today)}
+                    </span>
+                    <span data-privacy-mask="" className="sr-only">
+                      {rowLabel(item, today, { hideValues: true })}
+                    </span>
                   </Link>
                 </p>
                 <p className="text-caption text-fg-3">

@@ -211,8 +211,11 @@ function LimitCard({
     clamp(applied?.limitCents ?? detail.comparison.suggestedLimitCents),
   );
   const [error, setError] = useState<string>();
+  // Nothing to apply: the control sits on the limit already in that month.
   const { executeAsync, isPending } = useAction(applySavingLimitAction);
   const limitCents = clamp(limit);
+  const isApplied =
+    applied?.month === targetMonth && applied.limitCents === limitCents;
   const plan = limitPlan({ ...detail.plan, limitCents });
   const eta =
     reserveGoal && plan.monthlyPlanCents !== null
@@ -260,36 +263,38 @@ function LimitCard({
       <p>
         <Money cents={limitCents} variant="display" tone="neutral" />
       </p>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="secondary"
-          className="size-11 px-0"
-          aria-label="Diminuir o limite"
-          disabled={limitCents <= range.minCents}
-          onClick={() => setLimit(clamp(limitCents - range.stepCents))}
-        >
-          <Minus aria-hidden="true" />
-        </Button>
-        <input
-          type="range"
-          min={range.minCents}
-          max={range.maxCents}
-          step={range.stepCents}
-          value={limitCents}
-          onChange={(event) => setLimit(Number(event.target.value))}
-          aria-label={`Limite de ${category.name} em ${month}`}
-          aria-valuetext={spokenMoney(limitCents, { hideValues: hidden })}
-          className="h-11 min-w-0 flex-1 accent-primary"
-        />
-        <Button
-          variant="secondary"
-          className="size-11 px-0"
-          aria-label="Aumentar o limite"
-          disabled={limitCents >= range.maxCents}
-          onClick={() => setLimit(clamp(limitCents + range.stepCents))}
-        >
-          <Plus aria-hidden="true" />
-        </Button>
+      <div className="@container">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button
+            variant="secondary"
+            className="size-11 px-0"
+            aria-label="Diminuir o limite"
+            disabled={limitCents <= range.minCents}
+            onClick={() => setLimit(clamp(limitCents - range.stepCents))}
+          >
+            <Minus aria-hidden="true" />
+          </Button>
+          <input
+            type="range"
+            min={range.minCents}
+            max={range.maxCents}
+            step={range.stepCents}
+            value={limitCents}
+            onChange={(event) => setLimit(Number(event.target.value))}
+            aria-label={`Limite de ${category.name} em ${month}`}
+            aria-valuetext={spokenMoney(limitCents, { hideValues: hidden })}
+            className="h-11 min-w-0 flex-1 accent-primary @max-tight:order-first @max-tight:basis-full"
+          />
+          <Button
+            variant="secondary"
+            className="size-11 px-0"
+            aria-label="Aumentar o limite"
+            disabled={limitCents >= range.maxCents}
+            onClick={() => setLimit(clamp(limitCents + range.stepCents))}
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+        </div>
       </div>
       <dl className="flex flex-col gap-2 border-t border-border pt-3">
         {reserve ? (
@@ -349,10 +354,11 @@ function LimitCard({
         size="lg"
         className="w-full"
         loading={isPending}
+        disabled={isApplied}
         onClick={() => void apply()}
         aria-describedby={`${id}-help`}
       >
-        Aplicar em {month}
+        {isApplied ? "Limite aplicado" : `Aplicar em ${month}`}
       </Button>
       <p id={`${id}-help`} className="text-caption text-fg-3">
         {reserve

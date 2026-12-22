@@ -5,7 +5,14 @@ import Link from "next/link";
 import { useAction } from "next-safe-action/hooks";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import { formatMoneyShort, monthAbbrev } from "@/components/charts/format";
+import { ChartViewSwitch } from "@/components/charts/chart-view-switch";
+import { DataTable } from "@/components/charts/data-table";
+import {
+  axisMoneyLabel,
+  formatMoneyShort,
+  monthAbbrev,
+} from "@/components/charts/format";
+import { Masked } from "@/components/charts/masked";
 import { Money } from "@/components/money/money";
 import {
   actionErrorMessage,
@@ -157,9 +164,15 @@ export function ReserveView({
           {reserve.newTargetCents !== null && cost ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-2 p-3">
               <p className="min-w-0 text-callout text-fg">
-                Seu mês agora custa{" "}
+                O alvo passaria de{" "}
                 <Money
-                  cents={cost.totalCents}
+                  cents={goal.targetCents}
+                  variant="callout"
+                  tone="neutral"
+                />{" "}
+                para{" "}
+                <Money
+                  cents={reserve.newTargetCents}
                   variant="callout"
                   tone="neutral"
                 />
@@ -168,6 +181,7 @@ export function ReserveView({
               <Button
                 size="sm"
                 variant="tonal"
+                className="max-w-full shrink"
                 loading={update.isPending}
                 onClick={() => void updateTarget()}
               >
@@ -299,47 +313,82 @@ function Contributions({ reserve }: { reserve: ReserveDetail }) {
           {contributionsSummary(contributions)}
         </p>
       </div>
-      <ul className="flex items-end gap-2">
-        {contributions.map((item) => (
-          <li
-            key={item.month}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1"
-          >
-            <span className="sr-only">
-              {monthLabel(item.month)}:{" "}
-              <span data-privacy-value="">
-                {item.cents > 0 ? formatMoneyShort(item.cents) : "nada"}
-              </span>
-              <span data-privacy-mask="">valor oculto</span>
-            </span>
-            <span
-              aria-hidden="true"
-              className="flex h-20 w-full items-end justify-center"
-            >
-              {item.cents > 0 ? (
+      <ChartViewSwitch
+        chart={
+          <ul className="flex items-end gap-2">
+            {contributions.map((item) => (
+              <li
+                key={item.month}
+                className="flex min-w-0 flex-1 flex-col items-center gap-1"
+              >
+                <span className="sr-only">
+                  {monthLabel(item.month)}:{" "}
+                  <span data-privacy-value="">
+                    {item.cents > 0 ? formatMoneyShort(item.cents) : "nada"}
+                  </span>
+                  <span data-privacy-mask="">valor oculto</span>
+                </span>
                 <span
-                  data-privacy-value=""
-                  className="block w-full max-w-6 rounded-t-[4px] bg-chart-3"
-                  style={{
-                    height: `${Math.max(4, (item.cents / max) * 100)}%`,
-                  }}
-                />
-              ) : null}
-              {item.cents > 0 ? (
+                  aria-hidden="true"
+                  className="text-micro whitespace-nowrap text-fg-2 tabular-nums"
+                >
+                  {item.cents > 0 ? (
+                    <Masked>{axisMoneyLabel(item.cents)}</Masked>
+                  ) : (
+                    "0"
+                  )}
+                </span>
                 <span
-                  data-privacy-mask=""
-                  className="block h-1/2 w-full max-w-6 rounded-t-[4px] bg-chart-3"
-                />
-              ) : (
-                <span className="block h-1 w-full max-w-6 rounded-full bg-border-strong/50" />
-              )}
-            </span>
-            <span aria-hidden="true" className="text-micro text-fg-3">
-              {monthAbbrev(item.month)}
-            </span>
-          </li>
-        ))}
-      </ul>
+                  aria-hidden="true"
+                  className="flex h-20 w-full items-end justify-center"
+                >
+                  {item.cents > 0 ? (
+                    <span
+                      data-privacy-value=""
+                      className="block w-full max-w-6 rounded-t-[4px] bg-chart-3-rest"
+                      style={{
+                        height: `${Math.max(4, (item.cents / max) * 100)}%`,
+                      }}
+                    />
+                  ) : null}
+                  {item.cents > 0 ? (
+                    <span
+                      data-privacy-mask=""
+                      className="block h-1/2 w-full max-w-6 rounded-t-[4px] bg-chart-3-rest"
+                    />
+                  ) : (
+                    <span className="block h-1 w-full max-w-6 rounded-full bg-border-strong/50" />
+                  )}
+                </span>
+                <span aria-hidden="true" className="text-micro text-fg-3">
+                  {monthAbbrev(item.month)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        }
+        table={
+          <DataTable
+            caption="Seus aportes por mês"
+            columns={[
+              { key: "month", header: "Mês", align: "start" },
+              { key: "amount", header: "Aporte", align: "end" },
+            ]}
+            rows={contributions.map((item) => ({
+              key: item.month,
+              header: monthLabel(item.month),
+              cells: [
+                <Money
+                  key="amount"
+                  cents={item.cents}
+                  variant="caption"
+                  tone="neutral"
+                />,
+              ],
+            }))}
+          />
+        }
+      />
       {goal.linked ? null : (
         <p className="text-caption text-fg-3">
           O que foi só somado ao guardado, sem sair de uma conta, não aparece

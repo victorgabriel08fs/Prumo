@@ -4,15 +4,16 @@ import { monthName } from "@/components/charts/format";
 import { LegendSwatch } from "@/components/charts/legend";
 import { SplitBar } from "@/components/charts/split-bar";
 import { Money } from "@/components/money/money";
+import { EXPENSE_TYPE_SERIES } from "@/components/transactions/expense-type-model";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { ExpenseMix } from "@/lib/finance";
-import { EXPENSE_TYPE_SLICES, FIXED_VARIABLE_HREF } from "./model";
+import { FIXED_VARIABLE_HREF } from "./model";
 
 /** "Para onde foi {mês}": fixed, installments and variable of a closed month. */
 export function MixCard({ mix, month }: { mix: ExpenseMix; month: string }) {
   const name = monthName(month);
-  const segments = EXPENSE_TYPE_SLICES.map((slice) => ({
+  const segments = EXPENSE_TYPE_SERIES.map((slice) => ({
     ...slice,
     cents: mix[`${slice.key}Cents`],
     percent: mix[`${slice.key}Percent`],

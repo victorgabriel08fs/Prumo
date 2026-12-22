@@ -121,6 +121,8 @@ export function SegmentedControl({
             onClick={() => onValueChange(option.value)}
             className={cn(
               segmentClass,
+              // 44px touch target around the 32px segment (§11)
+              "after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
               iconOnly && "w-9 flex-none px-0",
               fit === "content" && "flex-[1_1_auto] px-1.5",
               selected ? "text-fg" : "text-fg-2 hover:text-fg",

@@ -15,13 +15,6 @@ export const FIXED_VARIABLE_HREF = "/relatorios/fixas-variaveis";
 export const opportunityHref = (categoryId: string) =>
   `${SAVINGS_HREF}/${categoryId}`;
 
-/** The slices of "Para onde foi", with the colors of Fixas e variáveis. */
-export const EXPENSE_TYPE_SLICES = [
-  { key: "fixed", label: "Fixas", color: "var(--chart-1)" },
-  { key: "installment", label: "Parcelas", color: "var(--chart-4)" },
-  { key: "variable", label: "Variáveis", color: "var(--chart-2)" },
-] as const;
-
 const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 
 /** "1,1". */

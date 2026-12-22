@@ -1,6 +1,9 @@
 // Relatórios › Fixas e variáveis (doc 02 §6.12): colors and copy. Pure.
 import { monthName } from "@/components/charts/format";
-import { EXPENSE_TYPE_LABEL } from "@/components/transactions/expense-type-model";
+import {
+  EXPENSE_TYPE_LABEL,
+  EXPENSE_TYPE_SERIES,
+} from "@/components/transactions/expense-type-model";
 import {
   MAX_QUERY_LENGTH,
   statementHref,
@@ -11,21 +14,7 @@ import type { RecurrenceFreq } from "@/server/db/schema";
 import type { ExpenseType } from "@/server/domain/expense-type";
 import type { ExpenseTypeItem } from "@/server/domain/expense-type-report";
 
-/**
- * In the order of the bar, the columns and the legend. Azul, água and laranja:
- * the neighbors stay apart for colorblind eyes in both themes (amarelo beside
- * laranja does not). Água is 2,8:1 on the light card, so every value is also
- * written and there is a table (doc 02 §9).
- */
-export const EXPENSE_TYPE_SERIES = [
-  { key: "fixed", label: "Fixas", color: "var(--chart-1)" },
-  { key: "installment", label: "Parcelas", color: "var(--chart-3)" },
-  { key: "variable", label: "Variáveis", color: "var(--chart-2)" },
-] as const satisfies readonly {
-  key: ExpenseType;
-  label: string;
-  color: string;
-}[];
+export { EXPENSE_TYPE_SERIES };
 
 export const mixCents = (mix: ExpenseMix, type: ExpenseType): number =>
   mix[`${type}Cents`];

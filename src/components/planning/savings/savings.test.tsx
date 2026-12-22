@@ -263,6 +263,23 @@ describe("Oportunidade", () => {
     expect(html).toContain("Restaurantes está dentro da sua média.");
     expect(html).not.toContain("Aplicar em");
   });
+
+  it("disables the button on the limit already applied to the month", () => {
+    const html = renderToStaticMarkup(
+      <OpportunityView
+        detail={detail({
+          applied: {
+            ...category,
+            month: "2027-01",
+            limitCents: 52_000,
+          } as unknown as AppliedLimit,
+        })}
+        reserveGoal={null}
+      />,
+    );
+    expect(html).toMatch(/disabled=""[^>]*>Limite aplicado</);
+    expect(html).not.toContain("Aplicar em janeiro");
+  });
 });
 
 describe("Reserva", () => {
@@ -284,6 +301,25 @@ describe("Reserva", () => {
     expect(text(html)).toContain("Você guardou em 4 dos últimos 6 meses.");
     // Discreet mode: the months covered have a masked twin.
     expect(html).toContain('data-privacy-mask="">•••• meses');
+  });
+
+  it("says what the new target would be", () => {
+    const html = renderToStaticMarkup(
+      <ReserveView
+        reserve={reserve({ newTargetCents: 900_000 })}
+        cost={{
+          totalCents: 300_000,
+          fixedCents: 200_000,
+          variableCents: 100_000,
+          months: ["2026-11"],
+        }}
+        savingCents={0}
+        sources={[]}
+        todayIso="2026-12-22"
+      />,
+    );
+    expect(text(html)).toContain("O alvo passaria de R$");
+    expect(text(html)).toContain("Atualizar o alvo");
   });
 
   it("celebrates a complete reserve", () => {

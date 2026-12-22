@@ -70,6 +70,7 @@ async function Savings() {
       subscriptions={
         subscriptions.items.length > 0 ? (
           <SubscriptionsBlock
+            title="O que se repete todo mês"
             summary={subscriptions}
             today={ctx.todayIso}
             hrefFor={(item) =>
