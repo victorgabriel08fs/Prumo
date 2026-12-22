@@ -57,6 +57,13 @@ export type RecurrenceKind = (typeof RECURRENCE_KINDS)[number];
 
 // Text columns restricted by a CHECK constraint ---------------------------------
 
+/**
+ * transactions, recurrences and expense_type_rules.expense_type: what the
+ * person said a spending is (Tipo de gasto, doc 03 §16). Null: automatic.
+ */
+export const EXPENSE_TYPES = ["fixed", "variable"] as const;
+export type ExpenseTypeChoice = (typeof EXPENSE_TYPES)[number];
+
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 

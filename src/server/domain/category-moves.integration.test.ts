@@ -250,6 +250,34 @@ describe("mergeCategories", () => {
     expect(await entriesOf(source)).toEqual([]);
   });
 
+  it("drops the limits applied to the source (Economizar), never the target's nor anyone else's", async () => {
+    const source = await category("ana", "Lanches");
+    const target = await category("ana", "Restaurantes");
+    const brunos = await category("bruno", "Lanches");
+    const limit = (userId: Who, categoryId: string) => ({
+      userId,
+      categoryId,
+      month: "2026-10-01",
+      baselineCents: 76_000,
+      limitCents: 52_000,
+      budgetCents: 52_000,
+    });
+    await db
+      .insert(s.savingCommitments)
+      .values([
+        limit("ana", source),
+        limit("ana", target),
+        limit("bruno", brunos),
+      ]);
+    await d.moves.mergeCategories("ana", source, target);
+    const left = await db
+      .select({ categoryId: s.savingCommitments.categoryId })
+      .from(s.savingCommitments);
+    expect(left.map((item) => item.categoryId).sort()).toEqual(
+      [target, brunos].sort(),
+    );
+  });
+
   it("a main category into another: its subcategories move along, their entries stay with them", async () => {
     const source = await category("ana", "Casa");
     const target = await category("ana", "Moradia");
