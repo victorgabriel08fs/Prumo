@@ -70,6 +70,7 @@ import { requireCategory } from "./categories";
 import { loadCategorySuggester } from "./category-suggest";
 import type { UserContext } from "./context";
 import { DomainError, notFound } from "./errors";
+import { removeSuggested } from "./monthly-suggestions";
 
 /** "Desfazer importação" stays available this long (doc 02 §6.13). */
 export const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -842,7 +843,8 @@ async function revertToEntries(
  * ledger, for 24 hours after it. Their external ids are released, so the same
  * file can be imported again (the entries stay restorable until the purge).
  * Transfers fall apart with it: the side in another account becomes a plain
- * entry again (`reverted` counts those still in the ledger).
+ * entry again (`reverted` counts those still in the ledger). A recurrence
+ * created from one of its entries ("Isso parece mensal") goes with it.
  */
 export async function undoImport(
   ctx: UserContext,
@@ -869,7 +871,8 @@ export async function undoImport(
     const converted = row.converted ?? [];
 
     // Everything this may touch, in id order like every other lock: the rows
-    // of the import and both legs of their transfers, deleted ones included.
+    // of the import, both legs of their transfers and the occurrences of the
+    // recurrences suggested from them, deleted ones included.
     const ownTransfers = tx
       .select({ id: transactions.transferId })
       .from(transactions)
@@ -878,6 +881,16 @@ export async function undoImport(
           eq(transactions.userId, ctx.userId),
           eq(transactions.importId, row.id),
           isNotNull(transactions.transferId),
+        ),
+      );
+    const ownRecurrences = tx
+      .select({ id: transactions.recurrenceId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, ctx.userId),
+          eq(transactions.importId, row.id),
+          isNotNull(transactions.recurrenceId),
         ),
       );
     const locked = await tx
@@ -889,6 +902,7 @@ export async function undoImport(
           or(
             eq(transactions.importId, row.id),
             inArray(transactions.transferId, ownTransfers),
+            inArray(transactions.recurrenceId, ownRecurrences),
             converted.length > 0
               ? inArray(
                   transactions.id,
@@ -919,6 +933,12 @@ export async function undoImport(
               .orderBy(asc(transactions.id))
               .for("update")
           ).filter((entry) => entry.importId !== row.id);
+
+    for (const recurrenceId of new Set(
+      own.flatMap((entry) => entry.recurrenceId ?? []),
+    )) {
+      await removeSuggested(tx, ctx.userId, recurrenceId);
+    }
 
     const undone = await tx
       .update(transactions)

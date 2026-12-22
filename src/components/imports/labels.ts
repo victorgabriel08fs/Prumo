@@ -27,6 +27,11 @@ export function entriesLabel(count: number): string {
   return `${formatInt.format(count)} ${count === 1 ? "lançamento" : "lançamentos"}`;
 }
 
+/** "todo dia 5"; 31 stands for the last day of any month. */
+export function monthlyDayLabel(day: number): string {
+  return day === 31 ? "todo último dia do mês" : `todo dia ${day}`;
+}
+
 /** After an undo: transfers it took apart; null when there were none. */
 export function revertedLabel(count: number): string | null {
   if (count === 0) return null;

@@ -18,6 +18,7 @@ import {
 } from "@/server/actions/imports";
 import { FileStep } from "./file-step";
 import { MappingStep } from "./mapping-step";
+import { MonthlySuggestions } from "./monthly-suggestions";
 import { RecentImports } from "./recent-imports";
 import { type ConfirmRequest, ReviewStep } from "./review-step";
 import { SummaryStep } from "./summary-step";
@@ -279,6 +280,9 @@ export function ImportFlow({
             onUndo={undoImport}
             onAnother={restart}
           />
+          {step.undone ? null : (
+            <MonthlySuggestions items={step.result.suggestions} />
+          )}
           {error ? (
             <p role="alert" className="text-center text-callout text-danger">
               {error}

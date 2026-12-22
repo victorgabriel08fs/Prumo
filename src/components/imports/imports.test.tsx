@@ -7,6 +7,7 @@ import { FileStep } from "./file-step";
 import { ImportFlow } from "./import-flow";
 import { importedAtLabel, importPeriodLabel, recentImportView } from "./labels";
 import { MappingStep } from "./mapping-step";
+import { MonthlySuggestions } from "./monthly-suggestions";
 import { RecentImports } from "./recent-imports";
 import type { TransferChoice } from "./review-model";
 import { ReviewRowItem, ReviewStep } from "./review-step";
@@ -18,6 +19,9 @@ vi.mock("@/server/actions/imports", () => ({
   analyzeImportAction: vi.fn(),
   confirmImportAction: vi.fn(),
   undoImportAction: vi.fn(),
+  createSuggestedRecurrenceAction: vi.fn(),
+  undoSuggestedRecurrenceAction: vi.fn(),
+  dismissSuggestionAction: vi.fn(),
 }));
 
 /** Visible text: no tags, no sr-only spoken amounts, no privacy masks. */
@@ -499,6 +503,7 @@ describe("SummaryStep", () => {
     imported: 112,
     skipped: 3,
     transfers: 0,
+    suggestions: [],
     start: "2026-10-01",
     end: "2026-10-14",
     month: "2026-10",
@@ -568,6 +573,37 @@ describe("SummaryStep", () => {
     expect(render(2, true, 2)).toContain(
       "2 lançamentos de outras contas voltaram a ser receita ou despesa.",
     );
+  });
+});
+
+describe("MonthlySuggestions", () => {
+  const item = {
+    transactionId: "t1",
+    description: "NETFLIX.COM",
+    amountCents: 5_590,
+    day: 5,
+    accountName: "Conta principal",
+  };
+
+  it("renders nothing without suggestions", () => {
+    expect(renderToStaticMarkup(<MonthlySuggestions items={[]} />)).toBe("");
+  });
+
+  it("tells the amount, the day and the account of each one", () => {
+    const html = renderToStaticMarkup(
+      <MonthlySuggestions
+        items={[item, { ...item, transactionId: "t2", day: 31 }]}
+      />,
+    );
+    const visible = text(html);
+    expect(visible).toContain("Isso parece mensal");
+    expect(visible).toContain("Veio nos últimos 3 meses.");
+    expect(visible).toContain("R$ 55,90 · todo dia 5 · Conta principal");
+    expect(visible).toContain("todo último dia do mês");
+    // Masked in privacy mode, like every amount.
+    expect(html).toContain("data-privacy-mask");
+    expect(html).toContain('aria-label="Repetir todo mês: NETFLIX.COM"');
+    expect(html).toContain('aria-label="Dispensar: NETFLIX.COM"');
   });
 });
 
