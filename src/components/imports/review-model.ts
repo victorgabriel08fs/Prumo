@@ -6,7 +6,7 @@
 import { merchantKey } from "@/lib/import/suggest";
 import type { ReviewRow } from "@/server/domain/imports";
 
-export type ReviewFilter = "all" | "new" | "duplicate" | "maybe";
+export type ReviewFilter = "all" | "new" | "duplicate" | "maybe" | "transfer";
 
 export type ReviewCounts = {
   total: number;
@@ -16,7 +16,12 @@ export type ReviewCounts = {
   duplicate: number;
   /** Looks like an entry typed by hand (same amount, ±1 day). */
   maybe: number;
+  /** Of the new ones, those that look like a transfer between own accounts. */
+  transfer: number;
 };
+
+/** What the person said about a row that looks like a transfer. */
+export type TransferChoice = "pending" | "confirmed" | "dismissed";
 
 /** An exact duplicate would be skipped by the unique index anyway. */
 export const isSelectable = (row: ReviewRow) => row.status !== "duplicate";
@@ -37,8 +42,15 @@ export function defaultSelection(rows: readonly ReviewRow[]): Set<number> {
 }
 
 export function reviewCounts(rows: readonly ReviewRow[]): ReviewCounts {
-  const counts = { total: rows.length, fresh: 0, duplicate: 0, maybe: 0 };
+  const counts = {
+    total: rows.length,
+    fresh: 0,
+    duplicate: 0,
+    maybe: 0,
+    transfer: 0,
+  };
   for (const row of rows) {
+    if (row.transfer) counts.transfer += 1;
     if (row.status === "duplicate") counts.duplicate += 1;
     else if (row.status === "maybe") counts.maybe += 1;
     else counts.fresh += 1;
@@ -47,6 +59,7 @@ export function reviewCounts(rows: readonly ReviewRow[]): ReviewCounts {
 }
 
 export function matchesFilter(row: ReviewRow, filter: ReviewFilter): boolean {
+  if (filter === "transfer") return row.transfer !== null;
   return filter === "all" || row.status === filter;
 }
 

@@ -182,7 +182,8 @@ describe("review", () => {
       kind: "expense",
       status: "maybe",
       match: { description: "Padaria", occurredOn: "2026-10-13" },
-      categoryId: null,
+      // Her own "Padaria", similar, wins over the app's list.
+      categoryId: expect.any(String),
     });
     // Learned from an entry in another account.
     expect(byId.get("ofx:F2")).toMatchObject({
@@ -196,6 +197,70 @@ describe("review", () => {
       categoryId: ids.salary,
     });
     expect(byId.get("ofx:F5")).toMatchObject({ flag: "balance" });
+  });
+
+  it("knows Brazilian merchants, after the person's own choices", async () => {
+    const { eq } = await import("drizzle-orm");
+    const suggested = async (
+      who: import("./context").UserContext,
+      accountId: string,
+      memo: string,
+    ) => {
+      const [row] = await d.imports.reviewImport(
+        who,
+        accountId,
+        analyze(ofx(trn("BR", "20261002", "-31.00", memo))).rows,
+      );
+      return { categoryId: row?.categoryId, source: row?.suggestion };
+    };
+    const theirs = await d.categories.listCategories("intruder", "expense");
+    const their = (name: string) =>
+      theirs.find((category) => category.name === name)?.id ?? "";
+
+    expect(await suggested(ctx, ids.checking, "IFD*IFOOD CLUB")).toEqual({
+      categoryId: ids.restaurants,
+      source: "default",
+    });
+    // The intruder's categories, never the owner's.
+    expect(
+      await suggested(intruderCtx, ids.intruderAccount, "IFD*IFOOD CLUB"),
+    ).toEqual({ categoryId: their("Restaurantes"), source: "default" });
+
+    // Someone who files iFood under Lazer keeps it there.
+    await d.transactions.createTransaction(intruderCtx, {
+      kind: "expense",
+      amountCents: 4_000,
+      accountId: ids.intruderAccount,
+      categoryId: their("Lazer"),
+      description: "IFD*IFOOD CLUB",
+      occurredOn: "2026-09-01",
+    });
+    expect(
+      await suggested(intruderCtx, ids.intruderAccount, "IFD*IFOOD CLUB"),
+    ).toEqual({ categoryId: their("Lazer"), source: "history" });
+
+    // Renamed or archived: no suggestion.
+    const none = { categoryId: null, source: null };
+    const c = schema.categories;
+    await db
+      .update(c)
+      .set({ name: "Bichos" })
+      .where(eq(c.id, their("Pets")));
+    await db
+      .update(c)
+      .set({ archivedAt: new Date() })
+      .where(eq(c.id, their("Viagem")));
+    expect(
+      await suggested(intruderCtx, ids.intruderAccount, "PETZ 12"),
+    ).toEqual(none);
+    expect(await suggested(intruderCtx, ids.intruderAccount, "AIRBNB")).toEqual(
+      none,
+    );
+    // Nothing learned along the way.
+    expect(await db.select().from(schema.categorizationRules)).toEqual([]);
+    await db
+      .delete(schema.transactions)
+      .where(eq(schema.transactions.userId, "intruder"));
   });
 
   it("refuses an account of someone else", async () => {
@@ -430,7 +495,10 @@ describe("confirm", () => {
     await expect(d.imports.undoImport(intruderCtx, importId)).rejects.toThrow(
       "Importação não encontrado(a).",
     );
-    expect(await d.imports.undoImport(ctx, importId)).toEqual({ undone: 3 });
+    expect(await d.imports.undoImport(ctx, importId)).toEqual({
+      undone: 3,
+      reverted: 0,
+    });
 
     const after = await d.imports.listRecentImports(ctx);
     expect(after.find((item) => item.id === importId)).toMatchObject({

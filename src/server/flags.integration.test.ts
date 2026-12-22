@@ -158,6 +158,17 @@ describe("importar_extrato off", () => {
     const undone = await m.imports.undoImportAction({
       importId: "0192f3a4-5b6c-7d8e-9f01-23456789abcd",
     });
+    const id = "0192f3a4-5b6c-7d8e-9f01-23456789abcd";
+    for (const refused of [
+      await m.imports.createSuggestedRecurrenceAction({ transactionId: id }),
+      await m.imports.undoSuggestedRecurrenceAction({ recurrenceId: id }),
+      await m.imports.dismissSuggestionAction({
+        transactionId: id,
+        dismissed: true,
+      }),
+    ]) {
+      expect(refused?.serverError).toBe(OFF);
+    }
     expect(analyzed?.serverError).toBe(OFF);
     expect(confirmed?.serverError).toBe(OFF);
     expect(undone?.serverError).toBe(OFF);

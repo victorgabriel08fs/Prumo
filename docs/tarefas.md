@@ -145,7 +145,7 @@ A tarefa foi entregue em 14/11/2026 (ver "Entregue"). Fica para depois:
 A tarefa foi entregue em 14/11/2026 (ver "Entregue"). Fica para depois:
 
 - **Etiquetas em transferências e ajustes de saldo**: só despesa e receita levam etiqueta (evita contar as duas pernas).
-- **Importação de extrato** não aplica etiquetas; **ações em lote** (marcar vários no Extrato) e **etiquetas na linha do Extrato** também ficam fora.
+- **Importação de extrato** não aplica etiquetas; **ações em lote** além de marcar como pago (ver "Melhorias do dia a dia") e **etiquetas na linha do Extrato** também ficam fora.
 - **Filtro por várias etiquetas** (hoje é uma só) e **divisão por categoria** no detalhe da etiqueta.
 - **Cor ou ícone** por etiqueta e **apagar de vez** (hoje só arquiva).
 - **Compartilhado**: etiquetas nunca vão para o grupo (ADR-13).
@@ -284,6 +284,24 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Melhorias do dia a dia (versão 0.39.0) — 22/12/2026
+
+- [x] **Marcar pago em lote** nos Agendados, com uma data só e Desfazer (doc 02 §6.4).
+- [x] **Categorias de estabelecimentos brasileiros** na importação e no lançamento por texto.
+- [x] **Transferência entre contas próprias** na importação, sempre confirmada, com "Desfazer importação" coerente.
+- [x] **Primeiros passos** no Início, nos primeiros 30 dias.
+- [x] **Isso parece mensal** depois de importar. Migração `0037` (`imports.converted` e `recurrence_dismissals`, também no ZIP de exportação).
+- [x] Novidades `pagar-varios-de-uma-vez` e `importacao-mais-esperta`. E2e `pagar-em-lote`, `importar-dia-a-dia` e `primeiros-passos`. Sem flag, variável de ambiente nem CSP novos.
+
+Ficou de fora:
+
+- Categoria e Excluir em lote, seleção de lançamentos pagos e total dos selecionados.
+- "Separar transferência": confirmada por engano, só "Desfazer importação" (24 h) ou excluir e lançar de novo.
+- A próxima cobrança real com data ou valor diferentes da agendada pode não cair em "Talvez já exista".
+- "99" sozinho no texto do lançamento é lido como valor.
+- Se a pessoa editar "Este e os próximos" numa sugestão aceita e depois desfizer a importação, a série nova continua.
+- Duas ações ao mesmo tempo nas pernas opostas de uma transferência podem dar deadlock (o Postgres aborta uma).
+
 ### Testes e2e estáveis (versão 0.38.2) — 21/12/2026
 
 - [x] `e2e/test.ts`: `goto` e `reload` esperam a hidratação (`e2e/ready.ts`), sem aumentar tempos nem repetir testes; datas "ontem" no dia 1 e frase de aprendizado sem colisão com outros specs.
@@ -296,7 +314,7 @@ A Nova transação cabe numa tela no celular, em dois layouts à escolha da pess
 ### Data do pagamento (versão 0.37.0) — 18/12/2026
 
 - [x] Marcar como pago pergunta quando foi o pagamento quando a data do lançamento não é hoje (Extrato, Início, sino): Dia do registro, Hoje ou Outra data até hoje; conta fixa (recorrência) sugere o dia do registro, variável sugere hoje (`src/lib/transactions/payment-date.ts`). `setTransactionPaid(ctx, id, paid, { paidOn?, restoreOccurredOn? })` move `occurred_on` e `paid_at`, recusa futuro, cartão, aporte e parcela, checa colisão na série (apagadas incluídas) e devolve `{ previousOccurredOn }` para o Desfazer. Docs/01 (`markAsPaid`) e docs/02 §6.4 e §10.3. Sem migração, flag, variável de ambiente nem CSP novos.
-- Fica para depois: pagar vários de uma vez na seleção múltipla do Extrato ("Marcar pago" em lote) continua pagando na data do registro; a regra de qual escolha sugerir é um ponto só, se o dono quiser outra.
+- Fica para depois: a regra de qual escolha sugerir é um ponto só, se o dono quiser outra. ("Marcar pago" em lote foi entregue na versão 0.39.0, com a mesma pergunta.)
 
 ### Veículo: gráfico da precisão (versão 0.36.0) — 17/12/2026
 

@@ -2,9 +2,10 @@
 
 import { CircleCheck } from "lucide-react";
 import Link from "next/link";
+import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { entriesLabel, importPeriodLabel } from "./labels";
+import { entriesLabel, importPeriodLabel, revertedLabel } from "./labels";
 import type { ConfirmData } from "./types";
 
 type SummaryStepProps = {
@@ -14,8 +15,12 @@ type SummaryStepProps = {
   undoing: boolean;
   /** Set after "Desfazer importação". */
   undone: boolean;
+  /** Entries of other accounts that the undo turned back from transfers. */
+  reverted?: number;
   onUndo: () => void;
   onAnother: () => void;
+  /** The title, for the focus when what was below it goes away. */
+  titleRef?: Ref<HTMLHeadingElement>;
 };
 
 const formatInt = new Intl.NumberFormat("pt-BR");
@@ -31,12 +36,15 @@ export function SummaryStep({
   accountName,
   undoing,
   undone,
+  reverted = 0,
   onUndo,
   onAnother,
+  titleRef,
 }: SummaryStepProps) {
   const period = importPeriodLabel(result.start, result.end);
   const href = `/extrato?conta=${accountId}${result.month ? `&mes=${result.month}` : ""}`;
   const count = result.imported;
+  const revertedText = undone ? revertedLabel(reverted) : null;
 
   return (
     <Card className="flex flex-col items-center px-6 py-10 text-center">
@@ -46,7 +54,12 @@ export function SummaryStep({
       >
         <CircleCheck />
       </span>
-      <h2 className="mt-5 text-title-2 text-balance text-fg" aria-live="polite">
+      <h2
+        ref={titleRef}
+        tabIndex={-1}
+        className="mt-5 text-title-2 text-balance text-fg outline-none"
+        aria-live="polite"
+      >
         {undone
           ? "Importação desfeita"
           : count === 0
@@ -62,6 +75,10 @@ export function SummaryStep({
         {!undone && result.skipped > 0
           ? ` ${formatInt.format(result.skipped)} já ${result.skipped === 1 ? "existia e ficou" : "existiam e ficaram"} de fora.`
           : null}
+        {!undone && result.transfers > 0
+          ? ` ${formatInt.format(result.transfers)} ${result.transfers === 1 ? "entrou" : "entraram"} como transferência.`
+          : null}
+        {revertedText ? ` ${revertedText}` : null}
       </p>
 
       <div className="mt-7 flex w-full max-w-md flex-col gap-2">

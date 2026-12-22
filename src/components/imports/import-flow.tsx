@@ -1,7 +1,7 @@
 "use client";
 
 import { useAction } from "next-safe-action/hooks";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   actionErrorMessage,
   GENERIC_ERROR,
@@ -18,6 +18,7 @@ import {
 } from "@/server/actions/imports";
 import { FileStep } from "./file-step";
 import { MappingStep } from "./mapping-step";
+import { MonthlySuggestions } from "./monthly-suggestions";
 import { RecentImports } from "./recent-imports";
 import { type ConfirmRequest, ReviewStep } from "./review-step";
 import { SummaryStep } from "./summary-step";
@@ -45,6 +46,8 @@ type Step =
       accountId: string;
       accountName: string;
       undone: boolean;
+      /** Entries of other accounts the undo turned back from transfers. */
+      reverted: number;
     };
 
 const UPLOAD_ERROR =
@@ -79,6 +82,7 @@ export function ImportFlow({
   /** The current file went through "Colunas" (kept in the step indicator). */
   const [mapped, setMapped] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const summaryTitle = useRef<HTMLHeadingElement>(null);
   const analyze = useAction(analyzeImportAction);
   const confirm = useAction(confirmImportAction);
   const undo = useAction(undoImportAction);
@@ -166,6 +170,7 @@ export function ImportFlow({
       accountId: target.id,
       accountName: target.name,
       undone: false,
+      reverted: 0,
     });
   }
 
@@ -181,7 +186,11 @@ export function ImportFlow({
         setError(message);
         return;
       }
-      setStep({ ...step, undone: true });
+      setStep({
+        ...step,
+        undone: true,
+        reverted: result?.data?.reverted ?? 0,
+      });
     } catch {
       setError("Não conseguimos desfazer. Verifique a conexão.");
     }
@@ -268,9 +277,17 @@ export function ImportFlow({
             accountName={step.accountName}
             undoing={undo.isPending}
             undone={step.undone}
+            reverted={step.reverted}
             onUndo={undoImport}
             onAnother={restart}
+            titleRef={summaryTitle}
           />
+          {step.undone ? null : (
+            <MonthlySuggestions
+              items={step.result.suggestions}
+              onEmptied={() => summaryTitle.current?.focus()}
+            />
+          )}
           {error ? (
             <p role="alert" className="text-center text-callout text-danger">
               {error}

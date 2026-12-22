@@ -11,6 +11,8 @@ import {
   discardCreated,
   restoreTransactions,
   setTransactionPaid,
+  setTransactionsPaid,
+  undoTransactionsPaid,
   updateTransaction,
 } from "@/server/domain/transactions";
 import { isFlagEnabled } from "@/server/flags";
@@ -150,6 +152,48 @@ export const setPaidAction = authAction
     );
     refresh();
     return result;
+  });
+
+const MAX_BATCH = 200;
+const batchIds = (ids: string[]) => new Set(ids).size === ids.length;
+const batchLimit = `Selecione até ${MAX_BATCH} lançamentos por vez.`;
+
+/** Marcar pago em lote (doc 02 §6.4). `paidOn` null = each on its own day. */
+export const payManyAction = authAction
+  .inputSchema(
+    z.object({
+      ids: z
+        .array(idSchema)
+        .min(1)
+        .max(MAX_BATCH, { error: batchLimit })
+        .refine(batchIds),
+      paidOn: isoDate.nullable(),
+    }),
+  )
+  .action(async ({ parsedInput: { ids, paidOn }, ctx: { user } }) => {
+    const result = await setTransactionsPaid(
+      await getUserContext(user.id),
+      ids,
+      paidOn,
+    );
+    refresh();
+    return result;
+  });
+
+/** "Desfazer" of payManyAction: pending again, each on the date it had. */
+export const undoPayManyAction = authAction
+  .inputSchema(
+    z.object({
+      items: z
+        .array(z.object({ id: idSchema, restoreOccurredOn: isoDate }))
+        .min(1)
+        .max(MAX_BATCH)
+        .refine((items) => batchIds(items.map((item) => item.id))),
+    }),
+  )
+  .action(async ({ parsedInput: { items }, ctx: { user } }) => {
+    await undoTransactionsPaid(await getUserContext(user.id), items);
+    refresh();
   });
 
 /** Autocomplete for the description field; read-only. */

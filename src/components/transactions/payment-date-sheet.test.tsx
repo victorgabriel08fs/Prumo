@@ -197,4 +197,48 @@ describe("PaymentDateSheet", () => {
     expect(p.onOpenChange).toHaveBeenCalledWith(false);
     expect(p.onConfirm).not.toHaveBeenCalled();
   });
+
+  describe("several at once", () => {
+    const batch = { count: 3, hasFuture: false, hasLocked: false };
+
+    it("speaks of all of them and confirms each one's own day", () => {
+      const p = props({ batch });
+      const view = render(p);
+      expect(view.title).toBe("Quando foi o pagamento?");
+      expect(view.description).toBe(
+        "A data vale para os 3 lançamentos selecionados.",
+      );
+      expect(view.labels).toEqual([
+        "Dia do registro de cada umSugerido",
+        "Hoje · 18/dez",
+        "Outra data",
+      ]);
+      (view.button("Confirmar pagamento")?.props.onClick as () => void)();
+      expect(p.onConfirm).toHaveBeenCalledWith(null);
+    });
+
+    it("warns about future dates only on the record's day", () => {
+      const p = props({ batch: { ...batch, hasFuture: true } });
+      const warning = (view: ReturnType<typeof render>) =>
+        view.all.some(
+          (e) =>
+            view.text(e.props.children) ===
+            "Os que têm data no futuro ficam com a data de hoje.",
+        );
+      const view = render(p);
+      expect(warning(view)).toBe(true);
+      (view.radios[1]?.props.onChange as () => void)();
+      const next = render(p);
+      expect(warning(next)).toBe(false);
+      (next.button("Confirmar pagamento")?.props.onClick as () => void)();
+      expect(p.onConfirm).toHaveBeenCalledWith("2026-12-18");
+    });
+
+    it("says which ones keep their date", () => {
+      const view = render(props({ batch: { ...batch, hasLocked: true } }));
+      expect(view.description).toContain(
+        "Cartão, parcelas e pagamentos de fatura mantêm a data do registro.",
+      );
+    });
+  });
 });

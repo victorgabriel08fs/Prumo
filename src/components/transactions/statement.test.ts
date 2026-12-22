@@ -48,6 +48,7 @@ function item(patch: Partial<StatementItem>): StatementItem {
     notes: null,
     tags: [],
     goalId: null,
+    dateLocked: false,
     ...patch,
   };
 }

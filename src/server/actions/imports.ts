@@ -17,6 +17,13 @@ import {
   reviewImport,
   undoImport,
 } from "@/server/domain/imports";
+import {
+  createFromSuggestion,
+  type MonthlySuggestion,
+  monthlySuggestions,
+  setSuggestionDismissed,
+  undoFromSuggestion,
+} from "@/server/domain/monthly-suggestions";
 import { ActionError, flaggedAction } from "@/server/safe-action";
 import { limitUsage } from "@/server/security/limits";
 import { idSchema, isoDate } from "./schemas";
@@ -153,6 +160,7 @@ const confirmRow = z.object({
     .max(300, INVALID_ROW)
     .regex(/^(ofx|id|h):/, INVALID_ROW),
   categoryId: idSchema.nullable(),
+  transferWith: idSchema.nullable().optional(),
 });
 
 /** Step 4: imports the rows kept in the review, re-validated one by one. */
@@ -175,13 +183,52 @@ export const confirmImportAction = importAction
     if (!(await limitUsage("importConfirm", user.id)).ok) {
       throw new ActionError(TOO_MANY_IMPORTS);
     }
-    const result = await confirmImport(
+    const ctx = await getUserContext(user.id);
+    const result = await confirmImport(ctx, parsedInput);
+    // The import is already saved: without the suggestions it is still whole.
+    let suggestions: MonthlySuggestion[] = [];
+    try {
+      suggestions = await monthlySuggestions(ctx, result.importId);
+    } catch (error) {
+      console.error("[imports] could not suggest recurrences", error);
+    }
+    refresh();
+    return { ...result, suggestions };
+  });
+
+/** "Repetir todo mês": schedules what a suggestion found. */
+export const createSuggestedRecurrenceAction = importAction
+  .inputSchema(z.object({ transactionId: idSchema }))
+  .action(async ({ parsedInput: { transactionId }, ctx: { user } }) => {
+    const result = await createFromSuggestion(
       await getUserContext(user.id),
-      parsedInput,
+      transactionId,
     );
     refresh();
     return result;
   });
+
+/** "Desfazer" of "Agendado todo mês". */
+export const undoSuggestedRecurrenceAction = importAction
+  .inputSchema(z.object({ recurrenceId: idSchema }))
+  .action(async ({ parsedInput: { recurrenceId }, ctx: { user } }) => {
+    await undoFromSuggestion(await getUserContext(user.id), recurrenceId);
+    refresh();
+  });
+
+/** "Dispensar" a suggestion, or its "Desfazer". */
+export const dismissSuggestionAction = importAction
+  .inputSchema(z.object({ transactionId: idSchema, dismissed: z.boolean() }))
+  .action(
+    async ({ parsedInput: { transactionId, dismissed }, ctx: { user } }) => {
+      await setSuggestionDismissed(
+        await getUserContext(user.id),
+        transactionId,
+        dismissed,
+      );
+      refresh();
+    },
+  );
 
 /** "Desfazer importação" (24 h). */
 export const undoImportAction = importAction

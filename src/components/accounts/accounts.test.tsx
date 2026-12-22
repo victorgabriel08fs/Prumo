@@ -446,6 +446,7 @@ describe("AccountTransactions", () => {
     notes: null,
     tags: [],
     goalId: null,
+    dateLocked: false,
     ...overrides,
   });
 

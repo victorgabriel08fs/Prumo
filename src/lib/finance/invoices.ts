@@ -1,3 +1,4 @@
+import { type HolidayCalendar, nextBusinessDay } from "./business-days";
 import {
   addMonths,
   assertDate,
@@ -92,6 +93,26 @@ export function invoiceForReferenceMonth(
       ? referenceMonth
       : addMonths(referenceMonth, -1);
   return invoiceClosingIn(closingMonth, card);
+}
+
+/**
+ * The invoice a payment already made on `date` settled: the last one closed
+ * while the payment still fits its due date (a bank that posts it the next
+ * day, or on the next business day, included), otherwise the next one.
+ */
+export function invoicePaidOn(
+  date: LocalDate,
+  card: CardCycle,
+  calendar: HolidayCalendar,
+): InvoiceDates {
+  const next = invoiceFor(date, card);
+  const previous = invoiceForReferenceMonth(
+    addMonths(next.referenceMonth, -1),
+    card,
+  );
+  return compare(date, nextBusinessDay(previous.dueDate, calendar)) <= 0
+    ? previous
+    : next;
 }
 
 /**

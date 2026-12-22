@@ -84,6 +84,45 @@ type SnapshotOptions = {
   ownerCreatedAt?: Date;
 };
 
+/**
+ * The day the person started using the app, in their time zone, or null for a
+ * user that does not exist. An invited person starts when they accept the
+ * invite, not when an administrator created the account; reset links do not
+ * count. Without an invite (the first administrator), the account's creation.
+ * `createdAt` saves a read of `user` when the session already has it.
+ */
+export async function accountStartedOn(
+  userId: string,
+  {
+    createdAt,
+    timeZone,
+    executor = db,
+  }: {
+    createdAt?: Date;
+    timeZone: string | Promise<string>;
+    executor?: Executor;
+  },
+): Promise<string | null> {
+  const [created, joined, zone] = await Promise.all([
+    createdAt ??
+      executor
+        .select({ createdAt: user.createdAt })
+        .from(user)
+        .where(eq(user.id, userId))
+        .limit(1)
+        .then((owner) => owner[0]?.createdAt),
+    executor
+      .select({ usedAt: min(accessLinks.usedAt) })
+      .from(accessLinks)
+      .where(
+        and(eq(accessLinks.userId, userId), eq(accessLinks.purpose, "invite")),
+      ),
+    timeZone,
+  ]);
+  const startedAt = joined[0]?.usedAt ?? created;
+  return startedAt ? iso(localDateIn(startedAt, zone)) : null;
+}
+
 /** Everything the browser needs to pick tips, read once per page load. */
 export async function getTipsSnapshot(
   userId: string,
@@ -91,35 +130,22 @@ export async function getTipsSnapshot(
   { executor, timeZone, ownerCreatedAt }: SnapshotOptions = {},
 ): Promise<TipsSnapshot> {
   const run = executor ?? db;
-  const [createdAt, joined, rows, context, zone] = await Promise.all([
-    ownerCreatedAt ??
-      run
-        .select({ createdAt: user.createdAt })
-        .from(user)
-        .where(eq(user.id, userId))
-        .limit(1)
-        .then((owner) => owner[0]?.createdAt),
-    run
-      .select({ usedAt: min(accessLinks.usedAt) })
-      .from(accessLinks)
-      .where(
-        and(eq(accessLinks.userId, userId), eq(accessLinks.purpose, "invite")),
-      ),
+  const [startedOn, rows, context] = await Promise.all([
+    accountStartedOn(userId, {
+      createdAt: ownerCreatedAt,
+      timeZone: timeZone ?? getUserContext(userId).then((ctx) => ctx.timeZone),
+      executor,
+    }),
     run
       .select({ tipId: userTips.tipId })
       .from(userTips)
       .where(eq(userTips.userId, userId)),
     getTipContext(userId, viewer, executor),
-    timeZone ?? getUserContext(userId).then((ctx) => ctx.timeZone),
   ]);
-  // An invited person starts using the app when they accept the invite, not
-  // when an administrator created the account; reset links do not count.
-  // Without an invite (the first administrator), the account's creation.
-  const startedAt = joined[0]?.usedAt ?? createdAt;
   return {
     seen: rows.map((row) => row.tipId).filter(isTipId),
     off: rows.some((row) => row.tipId === TIPS_OFF_ROW),
-    createdOn: startedAt ? iso(localDateIn(startedAt, zone)) : null,
+    createdOn: startedOn,
     context,
   };
 }

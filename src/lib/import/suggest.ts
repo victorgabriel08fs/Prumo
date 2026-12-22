@@ -3,8 +3,10 @@
  * entries: a rule for exactly this merchant first, then entries with the same
  * description key, then a rule contained in the description, then the most
  * similar description. A short learned rule ("uber") so never overrides the
- * history of a longer description ("uber eats").
+ * history of a longer description ("uber eats"). Last, when nothing of the
+ * person's answers, the app's own list (see br-categories.ts).
  */
+import type { DefaultSuggester } from "./br-categories";
 import { descriptionKey } from "./text";
 
 export type EntryKind = "income" | "expense";
@@ -32,7 +34,7 @@ export type CategoryRule = {
 
 export type Suggestion = {
   categoryId: string;
-  source: "rule" | "history" | "similar";
+  source: "rule" | "history" | "similar" | "default";
 };
 
 export type CategorySuggester = (
@@ -167,6 +169,7 @@ type Known = { kind: EntryKind; tokens: string[]; choice: Choice };
 export function createCategorySuggester(
   history: readonly HistoryEntry[],
   rules: readonly CategoryRule[] = [],
+  fallback?: DefaultSuggester,
 ): CategorySuggester {
   // kind|key → category → uses: one description may have had several.
   const groups = new Map<string, Map<string, Choice>>();
@@ -221,7 +224,7 @@ export function createCategorySuggester(
     rule.kind === kind &&
     (rule.accountId === null || rule.accountId === accountId);
 
-  return (description, kind, accountId) => {
+  const learned: CategorySuggester = (description, kind, accountId) => {
     const full = descriptionKey(description);
     if (full === "") return null;
     const key = merchantKey(description);
@@ -296,5 +299,13 @@ export function createCategorySuggester(
     return best
       ? { categoryId: best.choice.categoryId, source: "similar" }
       : null;
+  };
+
+  return (description, kind, accountId) => {
+    const own = learned(description, kind, accountId);
+    if (own) return own;
+    // 5. Known merchants. Also for what has no key of its own ("99").
+    const categoryId = fallback?.(description, kind) ?? null;
+    return categoryId ? { categoryId, source: "default" } : null;
   };
 }

@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowDownUp, ChevronDown, Info, TriangleAlert } from "lucide-react";
+import {
+  ArrowDownUp,
+  ArrowLeftRight,
+  ChevronDown,
+  Info,
+  TriangleAlert,
+} from "lucide-react";
 import {
   memo,
   type ReactNode,
@@ -30,6 +36,7 @@ import {
   type ReviewFilter,
   reviewCounts,
   spreadCategory,
+  type TransferChoice,
 } from "./review-model";
 import type {
   ImportAccountOption,
@@ -78,7 +85,9 @@ const plural = (count: number, one: string, many: string) =>
  * Step 3 (doc 02 §6.13): every row of the file with a checkbox. Exact
  * duplicates come unchecked (and locked) with "Já existe"; look-alikes of
  * entries typed by hand come unchecked with "Talvez já exista"; the
- * suggested category is a select per row. Counters and filters on top, the
+ * suggested category is a select per row. A row that looks like a transfer
+ * between the person's accounts asks for a confirmation, and comes in as a
+ * plain entry without one. Counters and filters on top, the
  * import button in a bar that follows the scroll.
  */
 export function ReviewStep({
@@ -101,6 +110,12 @@ export function ReviewStep({
     rows.map((row) => row.categoryId),
   );
   const [touched, setTouched] = useState<ReadonlySet<number>>(() => new Set());
+  const [confirmedTransfers, setConfirmedTransfers] = useState<
+    ReadonlySet<number>
+  >(() => new Set());
+  const [dismissedTransfers, setDismissedTransfers] = useState<
+    ReadonlySet<number>
+  >(() => new Set());
   const [filter, setFilter] = useState<ReviewFilter>("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
 
@@ -127,7 +142,12 @@ export function ReviewStep({
     () => groupByDay(rows, visible.slice(0, limit)),
     [rows, visible, limit],
   );
-  const payments = rows.filter((row) => row.flag === "payment").length;
+  // Those with the other side found are asked about in the row instead.
+  const payments = rows.filter(
+    (row) => row.flag === "payment" && row.transfer === null,
+  ).length;
+  const pendingTransfers =
+    counts.transfer - confirmedTransfers.size - dismissedTransfers.size;
 
   const selectableVisible = visible.filter((index) => {
     const row = rows[index];
@@ -155,13 +175,29 @@ export function ReviewStep({
   });
 
   const toggle = useCallback((index: number, checked: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (checked) next.add(index);
-      else next.delete(index);
-      return next;
-    });
+    setSelected((current) => withMember(current, index, checked));
+    // Out of the import, it is no longer a confirmed transfer.
+    if (!checked) {
+      setConfirmedTransfers((current) => withMember(current, index, false));
+    }
   }, []);
+
+  const chooseTransfer = useCallback(
+    (index: number, choice: TransferChoice) => {
+      const confirmed = choice === "confirmed";
+      setConfirmedTransfers((current) => withMember(current, index, confirmed));
+      setDismissedTransfers((current) =>
+        withMember(current, index, choice === "dismissed"),
+      );
+      if (confirmed) {
+        setSelected((current) => withMember(current, index, true));
+      } else if (choice === "pending" && rows[index]?.flag === "payment") {
+        // Undone, an invoice payment goes back to being left out.
+        setSelected((current) => withMember(current, index, false));
+      }
+    },
+    [rows],
+  );
 
   const changeCategory = useCallback(
     (index: number, categoryId: string | null) => {
@@ -186,6 +222,13 @@ export function ReviewStep({
   );
 
   function toggleVisible() {
+    if (allChecked) {
+      setConfirmedTransfers((current) => {
+        const next = new Set(current);
+        for (const index of selectableVisible) next.delete(index);
+        return next;
+      });
+    }
     setSelected((current) => {
       const next = new Set(current);
       for (const index of selectableVisible) {
@@ -202,13 +245,15 @@ export function ReviewStep({
       .flatMap((index) => {
         const row = rows[index];
         if (!row || !isSelectable(row)) return [];
+        const transfer = confirmedTransfers.has(index) ? row.transfer : null;
         return [
           {
             occurredOn: row.occurredOn,
             amountCents: row.amountCents,
             description: row.description,
             externalId: row.externalId,
-            categoryId: categoryIds[index] ?? null,
+            categoryId: transfer ? null : (categoryIds[index] ?? null),
+            transferWith: transfer?.id ?? null,
           },
         ];
       });
@@ -224,6 +269,7 @@ export function ReviewStep({
     { value: "new", label: "Novos", count: counts.fresh },
     { value: "duplicate", label: "Já existem", count: counts.duplicate },
     { value: "maybe", label: "Talvez já existam", count: counts.maybe },
+    { value: "transfer", label: "Transferências", count: counts.transfer },
   ];
 
   return (
@@ -238,7 +284,7 @@ export function ReviewStep({
             para <span className="font-semibold text-fg">{account.name}</span>
           </p>
         </div>
-        <div className="-mx-2 flex gap-1">
+        <div className="-mx-2 flex flex-wrap gap-1">
           {onAdjustColumns ? (
             <Button variant="ghost" size="sm" onClick={onAdjustColumns}>
               Ajustar colunas
@@ -286,6 +332,13 @@ export function ReviewStep({
           {warning}
         </Notice>
       ))}
+      {pendingTransfers > 0 ? (
+        <Notice icon={<ArrowLeftRight />}>
+          {pendingTransfers === 1
+            ? "1 lançamento parece transferência entre suas contas. Confirme na linha."
+            : `${formatInt.format(pendingTransfers)} lançamentos parecem transferências entre suas contas. Confirme cada um.`}
+        </Notice>
+      ) : null}
       {payments > 0 ? (
         <Notice icon={<Info />}>
           {payments === 1
@@ -386,7 +439,7 @@ export function ReviewStep({
               >
                 {dayHeaderLabel(group.date, today)}
               </h3>
-              <ul className="overflow-hidden rounded-card bg-surface shadow-card [&>li+li]:border-t [&>li+li]:border-border">
+              <ul className="@container overflow-hidden rounded-card bg-surface shadow-card [&>li+li]:border-t [&>li+li]:border-border">
                 {group.indexes.map((index) => {
                   const row = rows[index];
                   if (!row) return null;
@@ -407,6 +460,17 @@ export function ReviewStep({
                       }
                       category={options.byId.get(categoryIds[index] ?? "")}
                       onCategoryChange={changeCategory}
+                      intoCard={
+                        account.type === "credit_card" && row.amountCents > 0
+                      }
+                      transferChoice={
+                        confirmedTransfers.has(index)
+                          ? "confirmed"
+                          : dismissedTransfers.has(index)
+                            ? "dismissed"
+                            : "pending"
+                      }
+                      onTransferChoice={chooseTransfer}
                     />
                   );
                 })}
@@ -458,6 +522,18 @@ export function ReviewStep({
   );
 }
 
+/** A copy of the set with (or without) this member. */
+function withMember(
+  set: ReadonlySet<number>,
+  member: number,
+  present: boolean,
+): Set<number> {
+  const next = new Set(set);
+  if (present) next.add(member);
+  else next.delete(member);
+  return next;
+}
+
 type ReviewRowItemProps = {
   id: string;
   /** Position of the row in the file, passed back to the handlers. */
@@ -470,13 +546,18 @@ type ReviewRowItemProps = {
   options: ImportCategoryOption[];
   category: ImportCategoryOption | undefined;
   onCategoryChange: (index: number, categoryId: string | null) => void;
+  /** The file is a card's and this row pays its invoice. */
+  intoCard: boolean;
+  transferChoice: TransferChoice;
+  onTransferChoice: (index: number, choice: TransferChoice) => void;
 };
 
 /**
  * One row: checkbox, description with its badges, amount; the category
  * select goes under the description on phones and in its own column from
- * md up. Memoised: a review can show up to 2.000 rows, and ticking one
- * should not redraw the others.
+ * md up. A row that looks like a transfer asks below its badges; confirmed,
+ * a badge takes the place of the category. Memoised: a review can show up to
+ * 2.000 rows, and ticking one should not redraw the others.
  */
 export const ReviewRowItem = memo(function ReviewRowItem({
   id,
@@ -489,15 +570,42 @@ export const ReviewRowItem = memo(function ReviewRowItem({
   options,
   category,
   onCategoryChange,
+  intoCard,
+  transferChoice,
+  onTransferChoice,
 }: ReviewRowItemProps) {
   const duplicate = row.status === "duplicate";
+  const transfer = transferChoice === "dismissed" ? null : row.transfer;
+  const confirmed = transfer !== null && transferChoice === "confirmed";
+  const itemRef = useRef<HTMLLIElement>(null);
+  // The button pressed goes away with its choice: the focus goes to what took
+  // its place, or to the row's checkbox when nothing did.
+  const moveFocus = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the choice changes the buttons
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    const item = itemRef.current;
+    const next =
+      item?.querySelector<HTMLElement>("[data-transfer] button") ??
+      item?.querySelector<HTMLElement>("input");
+    next?.focus();
+  }, [transferChoice]);
+  const choose = (choice: TransferChoice) => {
+    moveFocus.current = true;
+    onTransferChoice(index, choice);
+  };
   const scheduled = row.occurredOn > today;
   return (
     <li
+      ref={itemRef}
       data-status={row.status}
       className={cn(
         "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3",
         "md:grid-cols-[1.25rem_minmax(0,1fr)_15rem_7.5rem]",
+        // No room for the amount beside the description (large text): each
+        // part on its own line.
+        "@max-[16rem]:grid-cols-[1.25rem_minmax(0,1fr)] @max-[16rem]:gap-x-[12px] @max-[16rem]:px-[16px]",
         duplicate && "bg-surface-2/40",
       )}
     >
@@ -519,7 +627,7 @@ export const ReviewRowItem = memo(function ReviewRowItem({
       >
         <span
           className={cn(
-            "truncate text-headline",
+            "truncate text-headline @max-[16rem]:whitespace-normal @max-[16rem]:wrap-anywhere",
             duplicate ? "text-fg-2" : "text-fg",
           )}
         >
@@ -529,7 +637,7 @@ export const ReviewRowItem = memo(function ReviewRowItem({
       </label>
       <span
         id={`${id}-amount`}
-        className="col-start-3 row-start-1 justify-self-end md:col-start-4"
+        className="col-start-3 row-start-1 justify-self-end md:col-start-4 @max-[16rem]:col-start-2 @max-[16rem]:row-start-auto @max-[16rem]:justify-self-start"
       >
         <Money
           cents={row.amountCents}
@@ -537,53 +645,118 @@ export const ReviewRowItem = memo(function ReviewRowItem({
           className={cn(duplicate && "text-fg-3")}
         />
       </span>
-      <div className="col-span-2 col-start-2 row-start-2 md:col-span-1 md:col-start-3 md:row-start-1">
-        <div className="relative flex items-center">
-          {category ? (
-            <CategoryIcon
-              icon={category.icon}
-              color={category.color}
-              size="sm"
-              className="pointer-events-none absolute left-1.5 size-7"
-            />
-          ) : null}
-          <select
-            aria-label={`Categoria de ${row.description}`}
-            value={categoryId ?? ""}
-            disabled={duplicate}
-            onChange={(event) =>
-              onCategoryChange(
-                index,
-                event.target.value === "" ? null : event.target.value,
-              )
-            }
-            className={cn(
-              "h-11 w-full min-w-0 appearance-none truncate rounded-control border border-border bg-surface-2/50 pr-9 text-callout font-semibold text-fg",
-              "transition-[border-color,box-shadow] duration-100 focus-visible:border-primary focus-visible:shadow-[inset_0_0_0_1px_var(--primary)]",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-              category ? "pl-10" : "pl-3 text-fg-2",
+      {transfer ? (
+        // biome-ignore lint/a11y/useSemanticElements: a fieldset would need a legend; the label names the row
+        <div
+          role="group"
+          data-transfer=""
+          aria-label={`Transferência em ${row.description}`}
+          className={cn(
+            "col-span-2 col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 md:col-span-3 md:col-start-2 md:row-start-2",
+            confirmed ? "row-start-3" : "row-start-2",
+            "@max-[16rem]:col-start-1 @max-[16rem]:row-start-auto",
+          )}
+        >
+          <p className="min-w-0 basis-full text-callout text-fg-2 wrap-anywhere md:flex-1 md:basis-80">
+            {confirmed
+              ? "Não conta como receita nem despesa."
+              : transferQuestion(row, transfer, intoCard)}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {confirmed ? (
+              <Button variant="secondary" onClick={() => choose("pending")}>
+                Desfazer
+              </Button>
+            ) : (
+              <>
+                <Button variant="tonal" onClick={() => choose("confirmed")}>
+                  É transferência
+                </Button>
+                <Button variant="secondary" onClick={() => choose("dismissed")}>
+                  Não é
+                </Button>
+              </>
             )}
-          >
-            <option value="">
-              {row.kind === "expense"
-                ? "Despesa sem categoria"
-                : "Receita sem categoria"}
-            </option>
-            {options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute right-3 size-4 text-fg-3"
-          />
+          </div>
         </div>
+      ) : null}
+      <div
+        className={cn(
+          "col-span-2 col-start-2 md:col-span-1 md:col-start-3 md:row-start-1",
+          transfer && !confirmed ? "row-start-3" : "row-start-2",
+          "@max-[16rem]:col-start-1 @max-[16rem]:row-start-auto",
+        )}
+      >
+        {confirmed ? (
+          <Badge tone="transfer" className="shrink wrap-break-word">
+            <ArrowLeftRight aria-hidden="true" />
+            {row.amountCents > 0 ? "Transferência de" : "Transferência para"}{" "}
+            {transfer.accountName}
+          </Badge>
+        ) : (
+          <div className="relative flex items-center">
+            {category ? (
+              <CategoryIcon
+                icon={category.icon}
+                color={category.color}
+                size="sm"
+                className="pointer-events-none absolute left-1.5 size-7"
+              />
+            ) : null}
+            <select
+              aria-label={`Categoria de ${row.description}`}
+              value={categoryId ?? ""}
+              disabled={duplicate}
+              onChange={(event) =>
+                onCategoryChange(
+                  index,
+                  event.target.value === "" ? null : event.target.value,
+                )
+              }
+              className={cn(
+                "h-11 w-full min-w-0 appearance-none truncate rounded-control border border-border bg-surface-2/50 pr-9 text-callout font-semibold text-fg",
+                "transition-[border-color,box-shadow] duration-100 focus-visible:border-primary focus-visible:shadow-[inset_0_0_0_1px_var(--primary)]",
+                "disabled:cursor-not-allowed disabled:opacity-50",
+                category ? "pl-10" : "pl-3 text-fg-2",
+              )}
+            >
+              <option value="">
+                {row.kind === "expense"
+                  ? "Despesa sem categoria"
+                  : "Receita sem categoria"}
+              </option>
+              {options.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 size-4 text-fg-3"
+            />
+          </div>
+        )}
       </div>
     </li>
   );
 });
+
+/** "Parece transferência: saiu de Itaú em 12/dez (“PIX enviado”)." */
+function transferQuestion(
+  row: ReviewRow,
+  transfer: NonNullable<ReviewRow["transfer"]>,
+  intoCard: boolean,
+): string {
+  const { accountName, description } = transfer;
+  const date = shortDateLabel(transfer.occurredOn);
+  if (intoCard) {
+    return `Parece o pagamento da fatura: saiu de ${accountName} em ${date}.`;
+  }
+  return row.amountCents > 0
+    ? `Parece transferência: saiu de ${accountName} em ${date} (“${description}”).`
+    : `Parece transferência: entrou em ${accountName} em ${date} (“${description}”).`;
+}
 
 function RowBadges({ row, scheduled }: { row: ReviewRow; scheduled: boolean }) {
   const badges: ReactNode[] = [];

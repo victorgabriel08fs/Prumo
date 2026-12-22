@@ -60,6 +60,14 @@ test("sem as flags, Novidades não anuncia o que ele não tem e o Início fica n
   await expect(
     page.getByText("Veja no Início as despesas que se repetem todo mês"),
   ).toHaveCount(0);
+  // Paying several at once has no flag; the smarter import is behind
+  // importar_extrato, which is off for him.
+  await expect(
+    page.getByRole("heading", { name: "Pague várias contas de uma vez" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Importação mais esperta" }),
+  ).toHaveCount(0);
   // Nor the non-business day alert (alerta_dia_nao_util, on for Ana only).
   await expect(
     page.getByRole("heading", { name: "Vencimento em dia não útil" }),
