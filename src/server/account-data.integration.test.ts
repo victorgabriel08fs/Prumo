@@ -504,6 +504,22 @@ describe("exporting all of one's data", () => {
     }
   });
 
+  it("brings the dismissed monthly suggestions, only the person's", async () => {
+    const s = m.schema;
+    await m.db.insert(s.recurrenceDismissals).values([
+      { userId: ANA.id, merchantKey: "academia" },
+      { userId: BRUNO.id, merchantKey: "jornal" },
+    ]);
+    try {
+      const data = await exportOf(ANA.id);
+      expect(data.recurrenceDismissals).toEqual([
+        { merchantKey: "academia", createdAt: expect.any(Date) },
+      ]);
+    } finally {
+      await m.db.delete(s.recurrenceDismissals);
+    }
+  });
+
   it("holds only the person's rows and, of a group, names and their part", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);

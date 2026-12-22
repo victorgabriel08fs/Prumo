@@ -782,6 +782,9 @@ describe("deleting an account", () => {
       month: ctx.todayIso.slice(0, 7),
       amountCents: 50_000,
     });
+    await m.db
+      .insert(m.schema.recurrenceDismissals)
+      .values({ userId: rui, merchantKey: "academia" });
     const goals = await import("./goals");
     const goal = await goals.createGoal(ctx, {
       name: "Viagem",

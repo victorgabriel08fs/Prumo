@@ -709,6 +709,8 @@ Ao concluir: Início com **3 dicas contextuais** sequenciais (balão apontando):
 
 **Objetivo**: em 3 segundos, responder "quanto tenho?", "como está o mês?" e "o que vence logo?".
 
+**Primeiros passos** (sem flag, fora da personalização): nos primeiros 30 dias de uso, para quem já tem conta, um card acima dos blocos com "2 de 5 prontos" e os passos "Criar uma conta", "Registrar um lançamento" (→ `/importar` com `importar_extrato`, senão `/extrato`), "Criar um orçamento", "Criar uma meta" e, com `financas_compartilhadas`, "Dividir despesas com alguém". O passo feito tem o check e o texto falado "feito". Some com tudo pronto; não há botão de fechar.
+
 ```
 ┌────────────────────────────────────┐
 │ (AN) Boa tarde, Ana      [◉]  [🔔] │
@@ -883,7 +885,7 @@ O skeleton de "Quanto dá para gastar por dia" recebe o número de linhas por co
 - **Resumo** reflete exatamente o filtro aplicado. Com texto grande, as estatísticas quebram de linha (rótulo em cima, valor embaixo) em vez de cortar o valor; o desenho não tem divisórias entre elas. Valores a partir de R$ 1 mi a 200% em 360 px cabem: o `Money` encolhe (§5.4).
 - **Agrupamento por dia** com total do dia. Pendentes futuros aparecem em seção própria no topo: "Agendados (3)" recolhível.
 - **Data do pagamento** (sem flag): "Marcar como pago" (detalhe, "Pagar" do Início e do sino) num lançamento com data diferente de hoje abre a folha **"Quando foi o pagamento?"** ("Esta conta estava marcada para 18/dez."), com um radiogroup: **Dia do registro · 18/dez**, **Hoje · 21/dez** e **Outra data** (campo de data com `max` = hoje, rótulo "Data do pagamento"). A sugestão leva o selo "Sugerido" e o foco: conta fixa (veio de recorrência) sugere o dia do registro, conta variável sugere hoje (`suggestedPaymentChoice`, o único ponto a trocar). Registro no futuro não oferece o dia do registro (ninguém paga antes). Botões "Confirmar pagamento" e "Cancelar". "Outra data" vazia: "Escolha uma data."; depois de hoje: "Escolha uma data até hoje." Lançamento de hoje, cartão, aporte de meta e parcela pagam direto, sem a folha. Escolher o dia do registro paga sem mudar a data. O "hoje" vem do servidor. O toast "Marcado como pago · **Desfazer**" devolve também a data de antes. Linhas e alvos usam só tokens, com alvos de 44 px ou mais.
-- **Seleção múltipla**: a TopBar vira "3 selecionados" com ações Categoria, Marcar pago, Excluir; o total dos selecionados aparece num rodapé.
+- **Seleção múltipla** (como ficou, só nos **Agendados**): "Selecionar" no cabeçalho da seção, ou segurar uma linha agendada por 400 ms. Cada linha vira uma caixa de seleção (alvo da linha inteira) e uma barra acima da tab bar mostra "2 selecionados" (`aria-live`), "Marcar todos"/"Desmarcar todos", **Cancelar** e **Marcar pago** (desabilitado com 0). Esc e Voltar saem; o foco volta a "Selecionar". Com um só selecionado, vale o fluxo do detalhe. Com vários, a folha "Quando foi o pagamento?" diz "A data vale para os 2 lançamentos selecionados." e oferece **Dia do registro de cada um** (sugerido se todos são contas fixas), **Hoje** e **Outra data**; com datas no futuro, "Os que têm data no futuro ficam com a data de hoje."; cartão, parcelas e pagamentos de fatura mantêm a data do registro. Toast "2 lançamentos marcados como pagos" + Desfazer; o que ficou pendente (data já usada pela mesma conta) continua selecionado e é explicado no toast. Categoria, Excluir em lote e total dos selecionados ficam para depois.
 - **Rolagem infinita** com keyset (50 por página); ao chegar ao fim, "Isso é tudo de outubro" + botão "Ver setembro".
 
 ### 6.5 Nova transação (fluxo mais importante)
@@ -1167,6 +1169,12 @@ Recalcula a cada mudança **sem rede** (motor do doc 03 roda no cliente). Valore
 3. **Revisão**: lista com checkbox por linha; duplicados detectados vêm desmarcados com selo "Já existe"; categoria sugerida editável em linha; contadores no topo ("112 novos · 8 duplicados").
 4. **Confirmar**: "Importar 112 lançamentos" → progresso → resumo com "Desfazer importação" por 24 h.
 
+**Categorias de estabelecimentos brasileiros**: quando as regras e o histórico da pessoa não dizem nada, a linha vem com a categoria padrão de um estabelecimento conhecido (iFood em Restaurantes, 99 em Transporte, Netflix em Assinaturas). Categoria renomeada ou arquivada fica sem sugestão. Sem selo na revisão.
+
+**Transferência entre contas próprias**: a linha que parece o outro lado de um lançamento de outra conta (valor oposto, até 2 dias, com sinal de transferência na descrição) mostra "Parece transferência: saiu de Itaú em 12/dez (“PIX enviado”)." (ou "entrou em …"; no cartão, "Parece o pagamento da fatura: …"), com **É transferência** e **Não é**. Nada vem confirmado. Confirmada: selo "Transferência de/para {conta}", "Não conta como receita nem despesa." e **Desfazer**. Há um aviso no topo e o filtro **Transferências**. O resumo diz "1 entrou como transferência."; ao desfazer, "1 lançamento de outra conta voltou a ser receita ou despesa."
+
+**Isso parece mensal** (no Pronto, abaixo das ações; até 3): despesas que vieram nos últimos 3 meses no mesmo ritmo, cada uma com "R$ 55,90 · todo dia 5 · {conta}" e os botões **Repetir todo mês** e **Dispensar** (nome acessível com a descrição). Toasts "Agendado todo mês" e "Não vamos sugerir de novo", ambos com Desfazer. Some se a importação for desfeita.
+
 ### 6.14 Ajustes
 
 Listas agrupadas (raio 16, linhas de 52 px):
@@ -1438,7 +1446,7 @@ Três telas fora do controle de seções de Planejar, com voltar no cabeçalho, 
 | Gesto | Onde | Resultado |
 |---|---|---|
 | Toque | tudo | ação principal do elemento |
-| Pressionar e segurar (400 ms) | linha do extrato | modo de seleção |
+| Pressionar e segurar (400 ms) | linha agendada do extrato | modo de seleção (alternativa: "Selecionar") |
 | Pressionar e segurar | botão "+" | menu Despesa / Receita / Transferência e, com as flags, os atalhos do Assistente e **Abastecer** (grupo "Veículos"; abre `/veiculos?abastecer=1`). Com só `veiculos` ligada, o menu também abre |
 | Deslizar linha ← | extrato, próximas contas | Excluir (com Desfazer) |
 | Deslizar linha → | extrato | Pago/Pendente, Duplicar |
@@ -1595,6 +1603,10 @@ Textos de vazio:
 
 | Situação | Texto |
 |---|---|
+| Lote pago | "3 lançamentos marcados como pagos" |
+| Lote com um pendente | "2 pagos. {descrição} ficou pendente: já existe um lançamento desta conta em 22/12." |
+| Transferência mudou depois da revisão | "“{descrição}” mudou depois da revisão. Leia o arquivo de novo." |
+| Sugestão que não vale mais | "Esta sugestão não vale mais." |
 | Lançamento salvo | Despesa de R$ 64,50 salva · **Desfazer** |
 | Excluído | Lançamento excluído · **Desfazer** |
 | Data do pagamento | **Quando foi o pagamento?** · Esta conta estava marcada para 12/dez. · Dia do registro · 12/dez (Sugerido) · Hoje · 18/dez · Outra data · **Confirmar pagamento** · Cancelar · Escolha uma data. · Escolha uma data até hoje. · A data do pagamento não pode ser no futuro. · Já existe um lançamento desta conta em 11/10. Escolha outra data. |

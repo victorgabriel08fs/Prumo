@@ -115,6 +115,30 @@ export const recurrenceTags = pgTable(
   ],
 );
 
+/**
+ * "Dispensar" of a monthly suggestion after an import: that merchant is not
+ * suggested to the person again. `merchant_key` is merchantKey() of the
+ * description, computed on the server.
+ */
+export const recurrenceDismissals = pgTable(
+  "recurrence_dismissals",
+  {
+    userId: userIdColumn(),
+    merchantKey: text("merchant_key").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({
+      name: "recurrence_dismissals_pkey",
+      columns: [t.userId, t.merchantKey],
+    }),
+    check(
+      "recurrence_dismissals_merchant_key_check",
+      sql`char_length(${t.merchantKey}) between 1 and 120`,
+    ),
+  ],
+);
+
 /** goals.reserve_months: how many months of the person's cost to cover. */
 export const RESERVE_MONTHS = [1, 3, 6] as const;
 export type ReserveMonths = (typeof RESERVE_MONTHS)[number];

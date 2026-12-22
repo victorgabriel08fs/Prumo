@@ -50,6 +50,7 @@ function item(patch: Partial<StatementItem>): StatementItem {
     goalId: null,
     expenseType: "variable",
     expenseTypeSource: null,
+    dateLocked: false,
     ...patch,
   };
 }

@@ -182,7 +182,27 @@ describe("category", () => {
     expect((await read("ana", "uber 20 no cartão nubank")).categoryId).toBe(
       category["ana:Transporte"],
     );
-    expect((await read("ana", "uber 20 no nubank")).categoryId).toBeNull();
+    // Elsewhere the app's own list answers, not the rule of the card.
+    await m.db
+      .update(m.s.categorizationRules)
+      .set({ categoryId: category["ana:Mercado"] ?? "" })
+      .where(eq(m.s.categorizationRules.pattern, "uber"));
+    expect((await read("ana", "uber 20 no cartão nubank")).categoryId).toBe(
+      category["ana:Mercado"],
+    );
+    expect((await read("ana", "uber 20 no nubank")).categoryId).toBe(
+      category["ana:Transporte"],
+    );
+  });
+
+  it("suggests a known merchant among the person's own categories", async () => {
+    expect((await read("bruno", "supermercado 80")).categoryId).toBe(
+      category["bruno:Mercado"],
+    );
+    expect((await read("bruno", "mercado pago 80")).categoryId).toBeNull();
+    expect((await read("bruno", "salario 5000", "income")).categoryId).toBe(
+      category["bruno:Salário"],
+    );
   });
 });
 

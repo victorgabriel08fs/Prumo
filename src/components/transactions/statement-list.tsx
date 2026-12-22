@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, ReceiptText, SearchX } from "lucide-react";
+import { Check, Clock, ReceiptText, SearchX } from "lucide-react";
 import Link from "next/link";
 import {
   type MouseEvent,
@@ -25,18 +25,23 @@ import { nonBusinessSpoken } from "@/lib/format/due-day";
 import { formatBRL } from "@/lib/format/money";
 import type { MoodLevel } from "@/lib/mood/levels";
 import { adjustmentLabel } from "@/lib/transactions/kind-label";
+import { cn } from "@/lib/utils";
 import {
   deleteTransactionAction,
+  payManyAction,
   restoreTransactionsAction,
   setPaidAction,
+  undoPayManyAction,
 } from "@/server/actions/transactions";
 import type { ShareTarget } from "@/server/domain/sharing/groups";
 import type { TagItem } from "@/server/domain/tags";
+import type { BatchPaidResult } from "@/server/domain/transactions";
 import {
   actionErrorMessage,
   GENERIC_ERROR,
   NETWORK_ERROR,
 } from "./action-result";
+import { batchPaidMessage, SelectionBar } from "./selection-bar";
 import {
   groupByDay,
   type StatementItem,
@@ -50,6 +55,7 @@ import {
   TransactionDetailSheet,
 } from "./transaction-detail-sheet";
 import { usePayWithDate } from "./use-pay-with-date";
+import { useLongPress, useScheduledSelection } from "./use-scheduled-selection";
 import { useStatementFilters } from "./use-statement-filters";
 
 type StatementListProps = {
@@ -79,7 +85,7 @@ type StatementListProps = {
 
 type OptimisticChange =
   | { type: "remove"; id: string }
-  | { type: "status"; id: string; status: StatementItem["status"] };
+  | { type: "status"; ids: string[]; status: StatementItem["status"] };
 
 function applyChange(
   items: StatementItem[],
@@ -89,7 +95,7 @@ function applyChange(
     return items.filter((item) => item.id !== change.id);
   }
   return items.map((item) =>
-    item.id === change.id ? { ...item, status: change.status } : item,
+    change.ids.includes(item.id) ? { ...item, status: change.status } : item,
   );
 }
 
@@ -97,7 +103,8 @@ function applyChange(
  * The statement list (doc 02 §6.4): "Agendados" first (collapsible), then
  * one card per day under a sticky DayHeader with the day's total. A tap on a
  * row opens its detail sheet; paying and deleting show up at once
- * (useOptimistic) and can be undone from the toast.
+ * (useOptimistic) and can be undone from the toast. "Selecionar", or holding
+ * a scheduled row, picks several of them to pay at once.
  */
 export function StatementList({
   items,
@@ -120,7 +127,51 @@ export function StatementList({
   const [scheduledOpen, setScheduledOpen] = useState(true);
   const returnFocus = useRef<HTMLElement | null>(null);
   const scheduledId = useId();
-  const { requestPay, sheet: paymentSheet } = usePayWithDate(today);
+  const {
+    requestPay,
+    requestPayMany,
+    sheet: paymentSheet,
+  } = usePayWithDate(today);
+  const [paying, setPaying] = useState(false);
+  const selectButton = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // From what the server sent: paying optimistically does not empty the
+  // selection, which stays as it was if the payment fails.
+  const selectable = splitScheduled(items).scheduled;
+  const selection = useScheduledSelection(selectable.map((item) => item.id));
+  const longPress = useLongPress(startSelection);
+  const firstFocus = useRef<string | undefined>(undefined);
+  const selecting = selection.active;
+  const wasSelecting = useRef(false);
+
+  // The control that had the focus is replaced on the way in and out.
+  useEffect(() => {
+    if (selecting === wasSelecting.current) return;
+    wasSelecting.current = selecting;
+    if (selecting) {
+      document
+        .getElementById(`${scheduledId}-check-${firstFocus.current}`)
+        ?.focus({ preventScroll: true });
+    } else if (document.activeElement === document.body) {
+      (selectButton.current ?? root.current)?.focus({ preventScroll: true });
+    }
+  }, [selecting, scheduledId]);
+
+  // The last one paid: "Agendados" goes away with the control in focus.
+  const scheduledCount = splitScheduled(items).scheduled.length;
+  const hadScheduled = useRef(scheduledCount > 0);
+  useEffect(() => {
+    const had = hadScheduled.current;
+    hadScheduled.current = scheduledCount > 0;
+    if (!had || scheduledCount > 0) return;
+    // The payment sheet may still be closing, with the focus inside it.
+    const active = document.activeElement;
+    if (
+      active === document.body ||
+      active?.closest('[role="dialog"][data-state="closed"]')
+    )
+      root.current?.focus({ preventScroll: true });
+  }, [scheduledCount]);
 
   const selectedId = selected?.id;
   // The open entry left the list (moved to another month, deleted elsewhere).
@@ -140,6 +191,82 @@ export function StatementList({
     setDetailOpen(true);
   }
 
+  function startSelection(id?: string) {
+    firstFocus.current = id ?? selectable[0]?.id;
+    setScheduledOpen(true);
+    selection.start(id);
+  }
+
+  function paySelected() {
+    const chosen = new Set(selection.ids);
+    const entries = selectable.filter((item) => chosen.has(item.id));
+    const [only] = entries;
+    if (!only) return;
+    // One entry is the same payment as from its detail.
+    if (entries.length === 1) {
+      requestPay(only, (paidOn) =>
+        runSetPaid(only, true, paidOn, selection.clear),
+      );
+      return;
+    }
+    requestPayMany(entries, (paidOn) =>
+      runPayMany(
+        entries.map((item) => item.id),
+        paidOn,
+      ),
+    );
+  }
+
+  function runPayMany(ids: string[], paidOn: string | null) {
+    setPaying(true);
+    startTransition(async () => {
+      applyOptimistic({ type: "status", ids, status: "paid" });
+      try {
+        const result = await payManyAction({ ids, paidOn });
+        const message = actionErrorMessage(result);
+        const data = result?.data;
+        if (message || !data) {
+          toast.error(message ?? GENERIC_ERROR);
+          return;
+        }
+        // What stayed pending stays selected, to try another day.
+        if (data.skipped.length > 0) {
+          selection.keep(data.skipped.map((item) => item.id));
+        } else {
+          selection.clear();
+        }
+        if (data.paid.length > 0) {
+          toastWithUndo(
+            batchPaidMessage(data),
+            () => void undoPayMany(data.paid),
+          );
+        } else if (data.skipped.length > 0) {
+          toast.error(batchPaidMessage(data));
+        }
+      } catch {
+        toast.error(NETWORK_ERROR);
+      } finally {
+        setPaying(false);
+      }
+    });
+  }
+
+  async function undoPayMany(paid: BatchPaidResult["paid"]) {
+    try {
+      const message = actionErrorMessage(
+        await undoPayManyAction({
+          items: paid.map((item) => ({
+            id: item.id,
+            restoreOccurredOn: item.previousOccurredOn,
+          })),
+        }),
+      );
+      if (message) toast.error(message);
+    } catch {
+      toast.error(NETWORK_ERROR);
+    }
+  }
+
   function setPaid(item: StatementItem, paid: boolean) {
     if (paid) {
       requestPay(item, (paidOn) => runSetPaid(item, true, paidOn));
@@ -148,11 +275,16 @@ export function StatementList({
     runSetPaid(item, false);
   }
 
-  function runSetPaid(item: StatementItem, paid: boolean, paidOn?: string) {
+  function runSetPaid(
+    item: StatementItem,
+    paid: boolean,
+    paidOn?: string,
+    onDone?: () => void,
+  ) {
     startTransition(async () => {
       applyOptimistic({
         type: "status",
-        id: item.id,
+        ids: [item.id],
         status: paid ? "paid" : "pending",
       });
       try {
@@ -162,6 +294,7 @@ export function StatementList({
           toast.error(message);
           return;
         }
+        onDone?.();
         // Undoing a payment made on another day puts the old date back.
         const moved = paidOn ? result?.data?.previousOccurredOn : undefined;
         toastWithUndo(
@@ -261,7 +394,7 @@ export function StatementList({
   const days = groupByDay(settled);
 
   return (
-    <div className="flex flex-col">
+    <div ref={root} tabIndex={-1} className="flex flex-col outline-0">
       {scheduled.length > 0 ? (
         <section aria-labelledby={`${scheduledId}-title`} className="mb-2">
           <div className="flex min-h-10 flex-wrap items-center gap-x-3">
@@ -273,15 +406,27 @@ export function StatementList({
               {/* No-break spaces: the count never wraps away from the word. */}
               Agendados&nbsp;·&nbsp;{scheduled.length}
             </h2>
-            <button
-              type="button"
-              aria-expanded={scheduledOpen}
-              aria-controls={`${scheduledId}-list`}
-              onClick={() => setScheduledOpen((value) => !value)}
-              className="relative ml-auto min-h-10 shrink-0 rounded-control px-1 text-caption font-bold whitespace-nowrap text-primary after:absolute after:inset-x-0 after:-inset-y-0.5"
-            >
-              {scheduledOpen ? "Recolher" : "Mostrar"}
-            </button>
+            {selecting ? null : (
+              <div className="ml-auto flex flex-wrap items-center gap-x-4">
+                <button
+                  ref={selectButton}
+                  type="button"
+                  onClick={() => startSelection()}
+                  className={HEADER_BUTTON}
+                >
+                  Selecionar
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={scheduledOpen}
+                  aria-controls={`${scheduledId}-list`}
+                  onClick={() => setScheduledOpen((value) => !value)}
+                  className={HEADER_BUTTON}
+                >
+                  {scheduledOpen ? "Recolher" : "Mostrar"}
+                </button>
+              </div>
+            )}
           </div>
           <RowList
             id={`${scheduledId}-list`}
@@ -289,7 +434,30 @@ export function StatementList({
             items={scheduled}
             today={today}
             onOpen={openDetail}
+            longPress={longPress.handlers}
+            selection={
+              selecting
+                ? {
+                    ids: selection.ids,
+                    checkId: (id) => `${scheduledId}-check-${id}`,
+                    onToggle: (id) => {
+                      if (paying || longPress.isGhostClick(id)) return;
+                      selection.toggle(id);
+                    },
+                  }
+                : undefined
+            }
           />
+          {selecting ? (
+            <SelectionBar
+              count={selection.ids.length}
+              allSelected={selection.ids.length === selectable.length}
+              paying={paying}
+              onToggleAll={selection.all}
+              onCancel={selection.clear}
+              onPay={paySelected}
+            />
+          ) : null}
         </section>
       ) : null}
 
@@ -333,18 +501,35 @@ export function StatementList({
   );
 }
 
-function RowList({
+const HEADER_BUTTON =
+  "relative min-h-10 shrink-0 rounded-control px-1 text-caption font-bold whitespace-nowrap text-primary after:absolute after:inset-x-0 after:-inset-y-0.5";
+
+/** The control over a whole row: the row itself is only drawn. */
+const ROW_OVERLAY =
+  "absolute inset-0 outline-0 transition-colors duration-100 hover:bg-fg/3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus active:bg-fg/6";
+
+export function RowList({
   items,
   today,
   onOpen,
   id,
   hidden,
+  longPress,
+  selection,
 }: {
   items: StatementItem[];
   today: string;
   onOpen: (item: StatementItem, trigger: HTMLElement) => void;
   id?: string;
   hidden?: boolean;
+  /** What a row's button needs to start the selection when held. */
+  longPress?: ReturnType<typeof useLongPress>["handlers"];
+  /** While selecting, each row is a checkbox instead of a button. */
+  selection?: {
+    ids: string[];
+    checkId: (id: string) => string;
+    onToggle: (id: string) => void;
+  };
 }) {
   return (
     <ul
@@ -361,20 +546,66 @@ function RowList({
             />
           ) : null}
           <div aria-hidden="true">
-            <TransactionRow txn={toRowData(item)} today={today} />
+            <TransactionRow
+              txn={toRowData(item)}
+              today={today}
+              leading={
+                selection ? (
+                  <SelectionMark checked={selection.ids.includes(item.id)} />
+                ) : undefined
+              }
+            />
           </div>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-label={rowLabel(item, today)}
-            onClick={(event: MouseEvent<HTMLButtonElement>) =>
-              onOpen(item, event.currentTarget)
-            }
-            className="absolute inset-0 outline-0 transition-colors duration-100 hover:bg-fg/3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus active:bg-fg/6"
-          />
+          {selection ? (
+            <input
+              type="checkbox"
+              id={selection.checkId(item.id)}
+              aria-label={rowLabel(item, today)}
+              checked={selection.ids.includes(item.id)}
+              onChange={() => selection.onToggle(item.id)}
+              className={cn(
+                ROW_OVERLAY,
+                "size-full cursor-pointer appearance-none",
+                // Focused, it stops above the selection bar and the tab bar.
+                "scroll-mb-[calc(var(--tab-bar-h)+env(safe-area-inset-bottom)+var(--selection-bar-h,0px)+1.5rem)]",
+              )}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={rowLabel(item, today)}
+              onClick={(event: MouseEvent<HTMLButtonElement>) =>
+                onOpen(item, event.currentTarget)
+              }
+              {...longPress?.(item.id)}
+              className={cn(
+                ROW_OVERLAY,
+                longPress && "select-none [-webkit-touch-callout:none]",
+              )}
+            />
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The tick of a row while selecting, in the place of its category icon. */
+function SelectionMark({ checked }: { checked: boolean }) {
+  return (
+    <span className="inline-flex size-(--row-icon) shrink-0 items-center justify-center">
+      <span
+        className={cn(
+          "inline-flex size-6 items-center justify-center rounded-full border-2",
+          checked
+            ? "border-primary bg-primary text-on-primary"
+            : "border-border-strong",
+        )}
+      >
+        {checked ? <Check className="size-4" strokeWidth={3} /> : null}
+      </span>
+    </span>
   );
 }
 

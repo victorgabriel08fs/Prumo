@@ -448,6 +448,7 @@ describe("AccountTransactions", () => {
     goalId: null,
     expenseType: "variable",
     expenseTypeSource: null,
+    dateLocked: false,
     ...overrides,
   });
 

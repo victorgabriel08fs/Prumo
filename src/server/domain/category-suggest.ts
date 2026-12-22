@@ -1,9 +1,11 @@
 // The category suggester (shared by the statement import and "Lançamento por
 // texto"): a rule for exactly this merchant, the person's own history, a rule
-// contained in the description, then a similar description (see
-// src/lib/import/suggest.ts). Every query is scoped by the user id on the
+// contained in the description, a similar description, and at last the app's
+// list of Brazilian merchants (see src/lib/import/suggest.ts and
+// br-categories.ts), resolved among the person's active categories. Every query is scoped by the user id on the
 // entry and on the category.
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { createDefaultSuggester } from "@/lib/import/br-categories";
 import {
   type CategoryRule,
   type CategorySuggester,
@@ -17,6 +19,7 @@ import {
   categorizationRules,
   transactions,
 } from "@/server/db/schema";
+import { listCategories } from "./categories";
 
 /** The user's descriptions with their categories, most recent first. */
 export async function categoryHistory(
@@ -89,9 +92,14 @@ export async function loadCategorySuggester(
   userId: string,
   kind?: EntryKind,
 ): Promise<CategorySuggester> {
-  const [history, rules] = await Promise.all([
+  const [history, rules, active] = await Promise.all([
     categoryHistory(userId, kind),
     categoryRules(userId, kind),
+    listCategories(userId, kind),
   ]);
-  return createCategorySuggester(history, rules);
+  return createCategorySuggester(
+    history,
+    rules,
+    createDefaultSuggester(active),
+  );
 }

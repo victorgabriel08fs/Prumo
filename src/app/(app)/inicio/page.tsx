@@ -12,6 +12,7 @@ import {
   HomeHeaderSkeleton,
 } from "@/components/dashboard/dashboard-layout";
 import { FirstRunChecklist } from "@/components/dashboard/first-run-checklist";
+import { FirstStepsCard } from "@/components/dashboard/first-steps-card";
 import { greetingFor, weekdayDateLabel } from "@/components/dashboard/labels";
 import { RecapInviteLoader } from "@/components/recap/recap-invite-loader";
 import { DEFAULT_TIME_ZONE } from "@/lib/finance/dates";
@@ -26,8 +27,9 @@ import {
   packHomeLayout,
   visibleHomeBlocks,
 } from "@/lib/home/layout";
-import { requireUser } from "@/server/dal";
+import { getSession, requireUser } from "@/server/dal";
 import { getUserContext, resolvePeriod } from "@/server/domain/context";
+import { firstSteps } from "@/server/domain/first-steps";
 import { getHomeLayout } from "@/server/domain/preferences";
 import { reportPhase } from "@/server/domain/reports";
 import { accountsOf, homeBlockSettingsOf } from "@/server/domain/request-reads";
@@ -92,7 +94,7 @@ async function Summary({
     typeof params.mes === "string" ? params.mes : null,
   );
   // With the flag off the Início is the app's default, whatever was saved.
-  const [accounts, custom, sharing] = await Promise.all([
+  const [accounts, custom, sharing, steps] = await Promise.all([
     accountsOf(ctx),
     isFlagEnabled("inicio_personalizavel", user.id).then((enabled) =>
       enabled
@@ -107,6 +109,20 @@ async function Summary({
     isFlagEnabled("financas_compartilhadas", user.id).then((enabled) =>
       enabled ? sharingCounts(user.id) : null,
     ),
+    // Primeiros passos, only on the current month.
+    range.isCurrent
+      ? Promise.all([
+          isFlagEnabled("financas_compartilhadas", user.id),
+          isFlagEnabled("importar_extrato", user.id),
+          getSession(),
+        ]).then(([sharing, importing, session]) =>
+          firstSteps(ctx, {
+            sharing,
+            importing,
+            createdAt: session ? new Date(session.user.createdAt) : undefined,
+          }),
+        )
+      : null,
   ]);
   if (accounts.length === 0) return <FirstRunChecklist />;
   const [layout, blockSettings] = custom ?? [null, null];
@@ -153,6 +169,8 @@ async function Summary({
           </Link>
         </div>
       )}
+
+      {steps ? <FirstStepsCard {...steps} /> : null}
 
       <HomeGrid
         sections={sections}

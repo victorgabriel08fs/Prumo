@@ -61,12 +61,12 @@
 | RF-05 | Parcelamento | Compra parcelada em 2–72x, com distribuição de centavos e alocação automática nas faturas |
 | RF-06 | Recorrência | Lançamentos que se repetem (diário, semanal, mensal, anual, com intervalo); editar "só este", "este e próximos" ou "todos" |
 | RF-07 | Cartão de crédito | Limite, dia de fechamento e vencimento, faturas por mês, status (aberta/fechada/paga/vencida), pagamento total/parcial, melhor dia de compra, limite comprometido com parcelas futuras |
-| RF-08 | Extrato | Lista agrupada por dia, busca textual tolerante a acentos, filtros (período, conta, categoria, tipo, status, tag), seleção múltipla e ações em lote |
+| RF-08 | Extrato | Lista agrupada por dia, busca textual tolerante a acentos, filtros (período, conta, categoria, tipo, status, tag), seleção múltipla dos agendados para marcar como pago em lote (as demais ações em lote ficam para depois) |
 | RF-09 | Orçamentos | Valor mensal por categoria, ritmo de gasto (pace), "pode gastar por dia", copiar do mês anterior, rollover opcional |
 | RF-10 | Metas | Valor-alvo, prazo, conta vinculada, aporte planejado, rentabilidade esperada; projeção de data de conclusão e aporte necessário |
 | RF-11 | Simulador | Juros compostos com valor inicial, aporte mensal (com reajuste anual), taxa (a.m., a.a., % do CDI, IPCA+), prazo, IR regressivo, inflação; modos "quanto terei", "quanto investir", "em quanto tempo"; comparar até 3 cenários; salvar e compartilhar |
 | RF-12 | Relatórios | Visão geral (receitas × despesas, taxa de poupança), por categoria (com drill-down), fluxo de caixa com projeção, patrimônio líquido, calendário de gastos; regime de competência ou caixa; exportar CSV/PDF |
-| RF-13 | Importação | Upload de OFX/CSV, pré-visualização, deduplicação, categorização sugerida por regras aprendidas |
+| RF-13 | Importação | Upload de OFX/CSV, pré-visualização, deduplicação, categorização sugerida por regras aprendidas e por estabelecimentos brasileiros conhecidos, transferência entre contas próprias (sempre confirmada) e sugestão de recorrência mensal |
 | RF-14 | Notificações | Via Web Push, uma vez por dia pelo cron: Resumo do dia, Contas a vencer, Vencimento em dia não útil (flag `alerta_dia_nao_util`, 12/11/2026), Próxima receita, Gasto fora do padrão (14/11/2026), Resumo semanal e Resumo mensal (abre a Retrospectiva do mês que fechou, 14/11/2026), cada um ligado ou desligado pela pessoa (05/11/2026). Depois: fatura fechando, orçamento a 80%/100%, meta atingida (resumo por e-mail opcional, em fase posterior) |
 | RF-15 | Insights | Cartões de observação automáticos (ex.: gasto atípico em uma categoria) |
 | RF-16 | Privacidade e dados | Modo discreto (oculta valores), exportar todos os dados (backup), apagar todos os dados (recomeçar do zero) |
@@ -560,8 +560,17 @@ create table imports (
   format        text not null check (format in ('ofx','csv')),
   status        import_status not null default 'uploaded',
   stats         jsonb,                     -- {"rows":120,"duplicates":8,"imported":112}
+  converted     jsonb,                     -- retrato dos lançamentos de outras contas que viraram perna de transferência (para o Desfazer)
   error         text,
   created_at    timestamptz not null default now()
+);
+
+-- "Dispensar" de uma sugestão mensal: o estabelecimento não volta a ser sugerido.
+create table recurrence_dismissals (
+  user_id       text not null references "user"(id) on delete cascade,
+  merchant_key  text not null check (char_length(merchant_key) between 1 and 120),
+  created_at    timestamptz not null default now(),
+  primary key (user_id, merchant_key)
 );
 
 -- Lançamentos (ledger) -----------------------------------------------------
@@ -1088,7 +1097,7 @@ create unique index range_readings_vehicle_odometer_key on range_readings (vehic
 create index range_readings_user_idx on range_readings (user_id);
 ```
 
-**Economizar e Tipo de gasto** (migração 0037; doc 03 §16):
+**Economizar e Tipo de gasto** (migração 0038; doc 03 §16):
 
 - `transactions.expense_type` e `recurrences.expense_type`: `text` nulo, `check (… in ('fixed','variable'))`. Nulo é automático.
 - `goals.reserve_months`: `smallint` nulo, `check (in (1,3,6))`. Índice único parcial `goals_user_reserve_key` em `(user_id)` onde não é nulo e a meta não está arquivada: uma reserva por pessoa.
@@ -1277,7 +1286,8 @@ export const requireUser = cache(async () => {
 | | `createTransfer` | duas pernas na mesma transação SQL |
 | | `updateTransaction(id, patch, scope)` | `scope`: `this` \| `this_and_future` \| `all` (recorrência/parcelas) |
 | | `deleteTransaction(id, scope)` / `restoreTransaction(id)` | soft delete + desfazer |
-| | `bulkUpdateTransactions(ids, patch)` | categoria, status, tags |
+| | `payManyAction({ ids, paidOn })` / `undoPayManyAction({ items })` | até 200 ids; `paidOn` nulo = dia do registro de cada um (nunca depois de hoje); o servidor decide quem muda de data; uma transação com as linhas travadas por id (id alheio recusa o lote); já pagos são ignorados; colisão de recorrência deixa a ocorrência pendente e a devolve em `skipped` |
+| | `bulkUpdateTransactions(ids, patch)` (futura) | categoria, status, tags |
 | Etiquetas | `createTagAction` (cria, restaura a arquivada de mesmo nome ou, com `reuse`, devolve a ativa), `renameTagAction`, `setTagArchivedAction` | `tagIds` (até 10) em `createEntryAction` e em `updateTransactionAction`; escopo de série como o da categoria (esta e as pendentes) |
 | | `markAsPaid(id, paidOn?)` (`setPaidAction`: `{ id, paid, paidOn?, restoreOccurredOn? }`, devolve `{ previousOccurredOn }`) | `paidOn` (só com `paid: true`) move `occurred_on` e `paid_at` para o dia do pagamento; futuro é recusado ("A data do pagamento não pode ser no futuro."); cartão, aporte de meta e parcela recusam `paidOn` (pagam na data do registro); transferência move as duas pernas (não move se uma está numa fatura); em recorrência, uma data já ocupada por outra ocorrência da série, apagada inclusive (índice único), é recusada com "Já existe um lançamento desta conta em dd/mm. Escolha outra data.", sem mudar nada (a violação 23505 vira o mesmo erro). Já pago não reescreve a data. Desfazer (`paid: false`) com `restoreOccurredOn` devolve a data de antes, com a mesma checagem de colisão. Só a pessoa dona do id; sem `paidOn`, o comportamento é o de sempre |
 | Contas | `createAccount`, `updateAccount`, `archiveAccount`, `reorderAccounts` | |
@@ -1289,7 +1299,8 @@ export const requireUser = cache(async () => {
 | Economizar | `applySavingLimitAction`, `undoSavingLimitAction`, `saveReserveAction`, `clearReserveAction`, `setReserveReminderAction` | o servidor recalcula tudo (só o limite vem da pessoa); uma transação com trava da pessoa, reserva e orçamento; desfazer recusa se o orçamento ou o aporte mudou depois; o lembrete exige a flag `notificacoes_push` |
 | Tipo de gasto | `setExpenseTypeAction`, `restoreExpenseTypeAction` | só despesa sem parcela, conferindo o dono; `scope`: `entry`, `name` (sem recorrência) ou `series` |
 | Simulador | `saveSimulation`, `deleteSimulation` | |
-| Importação | `parseImport(importId)`, `confirmImport(importId, rows)` | |
+| Importação | `analyzeImportAction`, `confirmImportAction` (linhas com `transferWith` opcional; devolve `suggestions`), `undoImportAction` | atrás da flag `importar_extrato`; a transferência confirmada é revalidada com o lançamento travado (mudou, nada é importado); desfazer devolve o lançamento da outra conta (categoria, etiquetas e fatura) e apaga a recorrência sugerida com os pendentes |
+| | `createSuggestedRecurrenceAction`, `undoSuggestedRecurrenceAction` (10 min), `dismissSuggestionAction` | a detecção é refeita no servidor; o lançamento importado vira a primeira ocorrência e só datas depois de hoje são criadas, pendentes |
 | Ajustes | `updateSettings`, `subscribePush`, `unsubscribePush`, `syncPushDevice`, `sendTestPush` | as de push atrás da flag `notificacoes_push` (desligar e sincronizar o aparelho funcionam sempre); o teste vai só para este aparelho, no máximo 3 por minuto |
 | Veículos | `createVehicle`, `updateVehicle`, `deleteVehicle`, `createFillUp`, `updateFillUp`, `deleteFillUp`, `restoreFillUp` (o Desfazer da exclusão), `fillUpCandidates` (só leitura), `createRangeReading`, `deleteRangeReading`, `restoreRangeReading` (a mesma `createRangeReading`, com o dia original) | atrás da flag `veiculos` (`vehiclesAction` = `flaggedAction`); veículo e abastecimento conferidos pelo `user_id` da sessão, assim como a conta, a categoria e o lançamento recebidos; cada escrita trava o veículo (`FOR UPDATE`) e confere o odômetro na mesma transação; "Lançar agora" cria a despesa na mesma transação (`insertTransaction`); só `refresh()`, sem tags |
 | Compartilhado | `createGroup`, `inviteToGroup`, `respondToInvite`, `leaveGroup`, `removeMember`, `renameGroup`, `setDefaultSplit`, `addSharedExpenses` (1 a 100 itens), `updateSharedExpense`, `deleteSharedExpense` / `restoreSharedExpense`, `settleUp`, `undoSettlement`, `refreshFromSource`, e as da caixinha: `createBox`, `updateBox`, `archiveBox`, `setMyPlan`, `setTargetWeights`, `contribute`, `withdraw`, `undoEntry` | atrás da flag `financas_compartilhadas` (`flaggedAction`); membro ativo conferido na transação (`requireActiveMember`); a divisão é refeita no servidor (`splitExpense`); o push sai depois do commit (`after`) e cada action termina com `refresh()`; limites de convite por pessoa (§11.11) |

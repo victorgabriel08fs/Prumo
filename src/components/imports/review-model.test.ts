@@ -22,6 +22,7 @@ const row = (overrides: Partial<ReviewRow>): ReviewRow => ({
   match: null,
   categoryId: null,
   suggestion: null,
+  transfer: null,
   ...overrides,
 });
 
@@ -70,7 +71,26 @@ describe("review rules", () => {
       fresh: 4,
       duplicate: 1,
       maybe: 1,
+      transfer: 0,
     });
+  });
+
+  it("counts and filters the rows that look like transfers", () => {
+    const transfer = {
+      id: "t",
+      accountId: "a",
+      accountName: "Itaú",
+      description: "PIX",
+      occurredOn: "2026-10-14",
+    };
+    const list = [row({ transfer }), row({ externalId: "h:2" })];
+    expect(reviewCounts(list)).toMatchObject({ fresh: 2, transfer: 1 });
+    expect(list.map((item) => matchesFilter(item, "transfer"))).toEqual([
+      true,
+      false,
+    ]);
+    // Suggested, not decided: it still starts as a plain entry.
+    expect([...defaultSelection(list)]).toEqual([0, 1]);
   });
 
   it("filters by status", () => {

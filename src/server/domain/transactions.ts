@@ -36,6 +36,7 @@ import {
 } from "@/lib/finance";
 import { ruleLearning } from "@/lib/import/suggest";
 import { escapeLike } from "@/lib/text/like";
+import { batchPaidOn } from "@/lib/transactions/payment-date";
 import { db, type Executor } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import {
@@ -488,6 +489,8 @@ export type TransactionListItem = {
   expenseType: ExpenseType | null;
   /** Who decided it: null when automatic, otherwise the scope of the correction. */
   expenseTypeSource: ExpenseTypeSource;
+  /** Paid on its own day: it, or the other leg of the transfer, is on an invoice. */
+  dateLocked: boolean;
 };
 
 export type RecurrenceRule = {
@@ -571,6 +574,8 @@ export async function listTransactions(
       goalId: transactions.goalId,
       expenseType: EXPENSE_TYPE,
       expenseTypeSource: EXPENSE_TYPE_SOURCE,
+      invoiceId: transactions.invoiceId,
+      counterpartInvoiceId: counterpart.invoiceId,
     })
     .from(transactions)
     .innerJoin(finAccounts, eq(finAccounts.id, transactions.accountId))
@@ -643,6 +648,7 @@ export async function listTransactions(
       goalId: row.goalId,
       expenseType: row.kind === "expense" ? row.expenseType : null,
       expenseTypeSource: row.kind === "expense" ? row.expenseTypeSource : null,
+      dateLocked: row.invoiceId !== null || row.counterpartInvoiceId !== null,
     })),
     hasMore: rows.length > limit,
   };
@@ -762,6 +768,9 @@ function assertGoalContributionPaid(paid: boolean | undefined) {
   }
 }
 
+type TransactionRecord = typeof transactions.$inferSelect;
+
+/** The person's entry, locked until the transaction ends (write paths only). */
 async function requireOwnedTransaction(
   tx: Executor,
   ctx: UserContext,
@@ -777,7 +786,8 @@ async function requireOwnedTransaction(
         isNull(transactions.deletedAt),
       ),
     )
-    .limit(1);
+    .limit(1)
+    .for("update");
   if (!row) throw notFound("Lançamento");
   return row;
 }
@@ -840,6 +850,10 @@ export async function updateTransaction(
         );
       }
       const magnitude = patch.amountCents ?? Math.abs(row.amountCents);
+      // Legs that came from two statements may have different dates: a date or
+      // a status only goes to both when it is what the person changed.
+      const moved = occurredOn !== row.occurredOn;
+      const statusChanged = status !== row.status;
       const legs = await tx
         .select({ id: transactions.id, amountCents: transactions.amountCents })
         .from(transactions)
@@ -854,9 +868,8 @@ export async function updateTransaction(
           .update(transactions)
           .set({
             amountCents: leg.amountCents < 0 ? -magnitude : magnitude,
-            occurredOn,
-            status,
-            paidAt,
+            ...(moved ? { occurredOn } : {}),
+            ...(statusChanged ? { status, paidAt } : {}),
             ...(leg.id === row.id && patch.description !== undefined
               ? { description: patch.description.trim() || row.description }
               : {}),
@@ -1278,6 +1291,89 @@ const PAID_ON_FUTURE = "A data do pagamento não pode ser no futuro.";
 
 const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
+const dayTaken = (date: string) =>
+  `Já existe um lançamento desta conta em ${dayMonth(date)}. Escolha outra data.`;
+
+/**
+ * Another occurrence of the same recurrence already on `date`. Deleted ones
+ * hold their day too (unique index).
+ */
+async function occurrenceTaken(
+  tx: Executor,
+  row: TransactionRecord,
+  date: string,
+): Promise<boolean> {
+  if (!row.recurrenceId) return false;
+  const [clash] = await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.recurrenceId, row.recurrenceId),
+        eq(transactions.occurredOn, date),
+        ne(transactions.id, row.id),
+      ),
+    )
+    .limit(1);
+  return clash !== undefined;
+}
+
+/**
+ * Marks a locked entry (both legs of a transfer) as paid or pending, moving
+ * it to `target` when it may move. Returns the date it had.
+ */
+async function applyPaid(
+  tx: Executor,
+  ctx: UserContext,
+  row: TransactionRecord,
+  paid: boolean,
+  target: string | null | undefined,
+): Promise<{ previousOccurredOn: string }> {
+  if (isGoalContribution(row)) assertGoalContributionPaid(paid);
+  const where = row.transferId
+    ? eq(transactions.transferId, row.transferId)
+    : eq(transactions.id, row.id);
+  const previousOccurredOn = row.occurredOn;
+  // Already in the wanted state: nothing is rewritten, so the date stays.
+  const alreadyPaid = paid && row.status === "paid";
+  let moveTo: string | null = null;
+  if (target && target !== row.occurredOn && !alreadyPaid) {
+    if (paid && target > ctx.todayIso) throw new DomainError(PAID_ON_FUTURE);
+    if (paid && (row.invoiceId || row.installmentPlanId || row.goalId)) {
+      throw new DomainError(
+        "Este lançamento é pago na data em que está registrado.",
+      );
+    }
+    const legs = row.transferId
+      ? await tx
+          .select({ invoiceId: transactions.invoiceId })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.userId, ctx.userId),
+              eq(transactions.transferId, row.transferId),
+            ),
+          )
+      : [];
+    const onInvoice = legs.some((leg) => leg.invoiceId !== null);
+    if (!onInvoice && !row.invoiceId) {
+      if (await occurrenceTaken(tx, row, target)) {
+        throw new DomainError(dayTaken(target));
+      }
+      moveTo = target;
+    }
+  }
+  await tx
+    .update(transactions)
+    .set({
+      status: paid ? "paid" : "pending",
+      paidAt: paid ? (alreadyPaid ? row.paidAt : new Date()) : null,
+      ...(moveTo ? { occurredOn: moveTo } : {}),
+    })
+    .where(and(eq(transactions.userId, ctx.userId), where));
+  return { previousOccurredOn };
+}
+
 /**
  * Marks an entry (both legs of a transfer) as paid or pending. `paidOn`
  * moves the entry to the day the payment really happened; undoing may put
@@ -1293,75 +1389,194 @@ export async function setTransactionPaid(
   try {
     return await db.transaction(async (tx) => {
       const row = await requireOwnedTransaction(tx, ctx, id);
-      if (isGoalContribution(row)) assertGoalContributionPaid(paid);
-      const where = row.transferId
-        ? eq(transactions.transferId, row.transferId)
-        : eq(transactions.id, row.id);
-      const previousOccurredOn = row.occurredOn;
-      // Already in the wanted state: nothing is rewritten, so the date stays.
-      const alreadyPaid = paid && row.status === "paid";
-      let moveTo: string | null = null;
-      if (target && target !== row.occurredOn && !alreadyPaid) {
-        if (paid && target > ctx.todayIso)
-          throw new DomainError(PAID_ON_FUTURE);
-        if (paid && (row.invoiceId || row.installmentPlanId || row.goalId)) {
-          throw new DomainError(
-            "Este lançamento é pago na data em que está registrado.",
-          );
-        }
-        const legs = row.transferId
-          ? await tx
-              .select({ invoiceId: transactions.invoiceId })
-              .from(transactions)
-              .where(
-                and(
-                  eq(transactions.userId, ctx.userId),
-                  eq(transactions.transferId, row.transferId),
-                ),
-              )
-          : [];
-        const onInvoice = legs.some((leg) => leg.invoiceId !== null);
-        if (!onInvoice && !row.invoiceId) {
-          if (row.recurrenceId) {
-            // Deleted occurrences hold their day too (unique index).
-            const [clash] = await tx
-              .select({ id: transactions.id })
-              .from(transactions)
-              .where(
-                and(
-                  eq(transactions.recurrenceId, row.recurrenceId),
-                  eq(transactions.occurredOn, target),
-                  ne(transactions.id, row.id),
-                ),
-              )
-              .limit(1);
-            if (clash) {
-              throw new DomainError(
-                `Já existe um lançamento desta conta em ${dayMonth(target)}. Escolha outra data.`,
-              );
-            }
-          }
-          moveTo = target;
-        }
-      }
-      await tx
-        .update(transactions)
-        .set({
-          status: paid ? "paid" : "pending",
-          paidAt: paid ? (alreadyPaid ? row.paidAt : new Date()) : null,
-          ...(moveTo ? { occurredOn: moveTo } : {}),
-        })
-        .where(and(eq(transactions.userId, ctx.userId), where));
-      return { previousOccurredOn };
+      return applyPaid(tx, ctx, row, paid, target);
     });
   } catch (error) {
     if (isUniqueViolation(error) && target) {
-      throw new DomainError(
-        `Já existe um lançamento desta conta em ${dayMonth(target)}. Escolha outra data.`,
-      );
+      throw new DomainError(dayTaken(target));
     }
     throw error;
   }
+}
+
+const BATCH_CHANGED =
+  "Os lançamentos mudaram enquanto eram salvos. Tente de novo.";
+
+/** A locked entry of a batch, with its account's type and invoice link. */
+type BatchRow = {
+  row: TransactionRecord;
+  accountType: string;
+  /** It, or the other leg of the transfer, is on an invoice. */
+  dateLocked: boolean;
+};
+
+/**
+ * Locks the entries of a batch and the other legs of their transfers, always
+ * in id order, so that two batches never wait for each other. Any id that is
+ * missing, deleted or someone else's refuses the whole batch. Returns one
+ * entry per transfer, oldest first.
+ */
+async function lockBatch(
+  tx: Executor,
+  ctx: UserContext,
+  ids: string[],
+): Promise<BatchRow[]> {
+  const mine = and(
+    eq(transactions.userId, ctx.userId),
+    isNull(transactions.deletedAt),
+  );
+  const found = await tx
+    .select({ transferId: transactions.transferId })
+    .from(transactions)
+    .where(and(mine, inArray(transactions.id, ids)));
+  const transferIds = [
+    ...new Set(found.map((row) => row.transferId).filter((id) => id !== null)),
+  ];
+  const locked = await tx
+    .select()
+    .from(transactions)
+    .where(
+      and(
+        mine,
+        or(
+          inArray(transactions.id, ids),
+          transferIds.length > 0
+            ? inArray(transactions.transferId, transferIds)
+            : undefined,
+        ),
+      ),
+    )
+    .orderBy(transactions.id)
+    .for("update");
+  const wanted = new Set(ids);
+  const asked = locked.filter((row) => wanted.has(row.id));
+  if (asked.length !== wanted.size) throw notFound("Lançamento");
+  // Became a transfer between the two reads: its other leg is not locked.
+  if (asked.some((r) => r.transferId && !transferIds.includes(r.transferId))) {
+    throw new DomainError(BATCH_CHANGED);
+  }
+
+  const accounts = await tx
+    .select({ id: finAccounts.id, type: finAccounts.type })
+    .from(finAccounts)
+    .where(
+      and(
+        eq(finAccounts.userId, ctx.userId),
+        inArray(finAccounts.id, [...new Set(asked.map((r) => r.accountId))]),
+      ),
+    );
+  const typeOf = new Map(accounts.map((item) => [item.id, item.type]));
+  const onInvoice = new Set(
+    locked.filter((row) => row.invoiceId).map((row) => row.transferId),
+  );
+  const seen = new Set<string>();
+  return asked
+    .sort((a, b) =>
+      a.occurredOn === b.occurredOn
+        ? a.id < b.id
+          ? -1
+          : 1
+        : a.occurredOn < b.occurredOn
+          ? -1
+          : 1,
+    )
+    .filter((row) => {
+      if (!row.transferId) return true;
+      if (seen.has(row.transferId)) return false;
+      seen.add(row.transferId);
+      return true;
+    })
+    .map((row) => ({
+      row,
+      accountType: typeOf.get(row.accountId) ?? "",
+      dateLocked:
+        row.invoiceId !== null ||
+        (row.transferId !== null && onInvoice.has(row.transferId)),
+    }));
+}
+
+/** A day taken between the check and the write undoes the whole batch. */
+async function batchTransaction<T>(
+  run: (tx: Executor) => Promise<T>,
+): Promise<T> {
+  try {
+    return await db.transaction(run);
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new DomainError(BATCH_CHANGED);
+    throw error;
+  }
+}
+
+export type BatchPaidResult = {
+  /** What was paid now, with the date each one had (for "Desfazer"). */
+  paid: { id: string; previousOccurredOn: string }[];
+  /** Still pending: another occurrence of the same bill holds `date`. */
+  skipped: { id: string; description: string; date: string }[];
+};
+
+/**
+ * Marks several entries as paid in one transaction. `paidOn` null pays each
+ * one on its record's day (today at the latest). The server decides which
+ * entries move (`batchPaidOn`); the ones already paid are left as they are.
+ */
+export async function setTransactionsPaid(
+  ctx: UserContext,
+  ids: string[],
+  paidOn: string | null,
+): Promise<BatchPaidResult> {
+  if (paidOn && paidOn > ctx.todayIso) throw new DomainError(PAID_ON_FUTURE);
+  return batchTransaction(async (tx) => {
+    const batch = await lockBatch(tx, ctx, ids);
+    if (batch.some(({ row }) => row.kind === "adjustment")) {
+      throw new DomainError("Ajustes de saldo não são marcados como pagos.");
+    }
+    const result: BatchPaidResult = { paid: [], skipped: [] };
+    for (const { row, accountType, dateLocked } of batch) {
+      if (row.status === "paid") continue;
+      const target = batchPaidOn(
+        { ...row, accountType, dateLocked },
+        paidOn,
+        ctx.todayIso,
+      );
+      if (target && (await occurrenceTaken(tx, row, target))) {
+        result.skipped.push({
+          id: row.id,
+          description: row.description,
+          date: target,
+        });
+        continue;
+      }
+      const { previousOccurredOn } = await applyPaid(
+        tx,
+        ctx,
+        row,
+        true,
+        target,
+      );
+      result.paid.push({ id: row.id, previousOccurredOn });
+    }
+    return result;
+  });
+}
+
+/**
+ * "Desfazer" of a batch: every entry goes back to pending on the date it had,
+ * or none does. One that is already pending again is left as it is.
+ */
+export async function undoTransactionsPaid(
+  ctx: UserContext,
+  items: { id: string; restoreOccurredOn: string }[],
+): Promise<void> {
+  const dateOf = new Map(
+    items.map((item) => [item.id, item.restoreOccurredOn]),
+  );
+  await batchTransaction(async (tx) => {
+    const batch = await lockBatch(tx, ctx, [...dateOf.keys()]);
+    for (const { row } of batch) {
+      if (row.status === "pending") continue;
+      await applyPaid(tx, ctx, row, false, dateOf.get(row.id));
+    }
+  });
 }
 
 export type DescriptionSuggestion = {

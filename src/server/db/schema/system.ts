@@ -31,6 +31,7 @@ import {
   rateIndex,
 } from "./enums";
 import type {
+  ImportConvertedEntry,
   ImportStats,
   JobRunReport,
   NotificationPayload,
@@ -55,6 +56,8 @@ export const imports = pgTable(
     format: text("format", { enum: IMPORT_FORMATS }).notNull(),
     status: importStatus("status").notNull().default("uploaded"),
     stats: jsonb("stats").$type<ImportStats>(),
+    /** Entries of other accounts turned into transfers; null = none. */
+    converted: jsonb("converted").$type<ImportConvertedEntry[]>(),
     error: text("error"),
     createdAt: createdAt(),
   },

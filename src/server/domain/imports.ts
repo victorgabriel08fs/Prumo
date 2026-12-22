@@ -10,16 +10,23 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lte,
   ne,
+  or,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import {
+  type CardCycle,
+  calendarYearsFor,
+  type HolidayCalendar,
+  holidayCalendar,
   type InvoiceDates,
   invoiceFor,
+  invoicePaidOn,
   isoMonth,
   parse,
   periodContaining,
@@ -31,6 +38,12 @@ import {
 } from "@/lib/import/duplicates";
 import type { ExportRow } from "@/lib/import/export";
 import { MAX_IMPORT_ROWS } from "@/lib/import/files";
+import {
+  areOppositeSides,
+  canPairAsTransfer,
+  matchOwnTransfers,
+  TRANSFER_WINDOW_DAYS,
+} from "@/lib/import/own-transfers";
 import type { ImportFormatName, StatementRow } from "@/lib/import/statement";
 import type { Suggestion } from "@/lib/import/suggest";
 import { MAX_DESCRIPTION_LENGTH } from "@/lib/import/text";
@@ -39,11 +52,14 @@ import { db, type Executor } from "@/server/db/client";
 import {
   type CategoryKind,
   categories,
+  creditCardDetails,
   type FinAccountType,
   finAccounts,
+  fuelFillUps,
+  type ImportConvertedEntry,
   imports,
   installmentPlans,
-  type TxnKind,
+  sharedExpenses,
   tags,
   transactions,
   transactionTags,
@@ -54,6 +70,7 @@ import { requireCategory } from "./categories";
 import { loadCategorySuggester } from "./category-suggest";
 import type { UserContext } from "./context";
 import { DomainError, notFound } from "./errors";
+import { removeSuggested } from "./monthly-suggestions";
 
 /** "Desfazer importação" stays available this long (doc 02 §6.13). */
 export const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -88,7 +105,70 @@ export type ReviewRow = StatementRow & {
   /** Suggested category (of the row's kind), or null. */
   categoryId: string | null;
   suggestion: Suggestion["source"] | null;
+  /**
+   * The entry of another of the person's accounts that looks like the other
+   * side of this row; only suggested, never applied without a confirmation.
+   */
+  transfer: {
+    id: string;
+    accountId: string;
+    accountName: string;
+    description: string;
+    occurredOn: string;
+  } | null;
 };
+
+/**
+ * Entries of the person's other accounts, dated in [from, to], that may turn
+ * into the other side of a transfer: plain ones, paid, that nothing else
+ * depends on (a recurrence, an installment plan, a goal, a shared expense or
+ * a fill-up). `confirmImport` checks the same again on the locked rows.
+ */
+async function transferCandidates(
+  ctx: UserContext,
+  accountId: string,
+  from: string,
+  to: string,
+) {
+  return db
+    .select({
+      id: transactions.id,
+      accountId: transactions.accountId,
+      accountName: finAccounts.name,
+      accountType: finAccounts.type,
+      occurredOn: transactions.occurredOn,
+      amountCents: transactions.amountCents,
+      description: transactions.description,
+    })
+    .from(transactions)
+    .innerJoin(finAccounts, eq(finAccounts.id, transactions.accountId))
+    .leftJoin(
+      sharedExpenses,
+      and(
+        eq(sharedExpenses.sourceTransactionId, transactions.id),
+        isNull(sharedExpenses.deletedAt),
+      ),
+    )
+    .leftJoin(fuelFillUps, eq(fuelFillUps.transactionId, transactions.id))
+    .where(
+      and(
+        eq(transactions.userId, ctx.userId),
+        eq(finAccounts.userId, ctx.userId),
+        ne(transactions.accountId, accountId),
+        isNull(finAccounts.archivedAt),
+        isNull(transactions.deletedAt),
+        eq(transactions.status, "paid"),
+        inArray(transactions.kind, ["income", "expense"]),
+        isNull(transactions.transferId),
+        isNull(transactions.recurrenceId),
+        isNull(transactions.installmentPlanId),
+        isNull(transactions.goalId),
+        isNull(sharedExpenses.id),
+        isNull(fuelFillUps.id),
+        between(transactions.occurredOn, from, to),
+      ),
+    );
+}
 
 /**
  * Compares the parsed rows with the account's ledger and suggests a category
@@ -103,10 +183,12 @@ export async function reviewImport(
   if (rows.length === 0) return [];
   const externalIds = [...new Set(rows.map((row) => row.externalId))];
   const dates = rows.map((row) => row.occurredOn).sort();
-  const from = addDaysIso(dates[0] as string, -1);
-  const to = addDaysIso(dates[dates.length - 1] as string, 1);
+  const first = dates[0] as string;
+  const last = dates[dates.length - 1] as string;
+  const from = addDaysIso(first, -1);
+  const to = addDaysIso(last, 1);
 
-  const [known, nearby, suggest] = await Promise.all([
+  const [known, nearby, suggest, elsewhere] = await Promise.all([
     // Deleted rows included: the unique index (account_id, external_id) covers them.
     db
       .select({ externalId: transactions.externalId })
@@ -137,6 +219,12 @@ export async function reviewImport(
         ),
       ),
     loadCategorySuggester(ctx.userId),
+    transferCandidates(
+      ctx,
+      account.id,
+      addDaysIso(first, -TRANSFER_WINDOW_DAYS),
+      addDaysIso(last, TRANSFER_WINDOW_DAYS),
+    ),
   ]);
 
   const existingIds = new Set(
@@ -157,10 +245,32 @@ export async function reviewImport(
     ),
     candidates,
   );
+  // "Talvez já exista" comes first: that row may already be here.
+  const transfers = matchOwnTransfers(
+    account,
+    rows.flatMap((row, key) =>
+      duplicate[key] ||
+      matches.has(key) ||
+      row.flag === "balance" ||
+      row.occurredOn > ctx.todayIso
+        ? []
+        : [
+            {
+              key,
+              occurredOn: row.occurredOn,
+              amountCents: row.amountCents,
+              description: row.description,
+              payment: row.flag === "payment",
+            },
+          ],
+    ),
+    elsewhere,
+  );
 
   return rows.map((row, index) => {
     const kind = row.amountCents < 0 ? "expense" : "income";
     const match = matches.get(index);
+    const transfer = transfers.get(index);
     const suggestion = suggest(row.description, kind, account.id);
     return {
       ...row,
@@ -171,6 +281,15 @@ export async function reviewImport(
         : null,
       categoryId: suggestion?.categoryId ?? null,
       suggestion: suggestion?.source ?? null,
+      transfer: transfer
+        ? {
+            id: transfer.id,
+            accountId: transfer.accountId,
+            accountName: transfer.accountName,
+            description: transfer.description,
+            occurredOn: transfer.occurredOn,
+          }
+        : null,
     };
   });
 }
@@ -182,6 +301,11 @@ export type ConfirmImportRow = {
   description: string;
   externalId: string;
   categoryId: string | null;
+  /**
+   * "É transferência": the entry of another account that is the other side
+   * (ReviewRow.transfer.id). The row's category is then ignored.
+   */
+  transferWith?: string | null;
 };
 
 export type ConfirmImportInput = {
@@ -198,6 +322,8 @@ export type ConfirmImportResult = {
   imported: number;
   /** Rows that already existed when inserting (unique external id). */
   skipped: number;
+  /** Of the imported ones, how many came in as a transfer. */
+  transfers: number;
   /** First and last date of the imported rows. */
   start: string | null;
   end: string | null;
@@ -220,6 +346,7 @@ function assertRows(ctx: UserContext, rows: readonly ConfirmImportRow[]) {
   }
   const latest = addDaysIso(ctx.todayIso, MAX_DAYS_AHEAD);
   const seen = new Set<string>();
+  const others = new Set<string>();
   for (const row of rows) {
     try {
       parse(row.occurredOn);
@@ -240,7 +367,176 @@ function assertRows(ctx: UserContext, rows: readonly ConfirmImportRow[]) {
       throw new DomainError("Há lançamentos repetidos no envio.");
     }
     seen.add(row.externalId);
+    if (row.transferWith) {
+      if (others.has(row.transferWith) || row.occurredOn > ctx.todayIso) {
+        throw new DomainError("Há um lançamento inválido.");
+      }
+      others.add(row.transferWith);
+    }
   }
+}
+
+type LedgerRow = typeof transactions.$inferSelect;
+type AccountRow = Awaited<ReturnType<typeof requireAccount>>;
+
+/** The other side of a confirmed row, locked and checked again. */
+type TransferSide = { entry: LedgerRow; account: AccountRow };
+
+/**
+ * Locks the entries the person confirmed as the other side of a transfer and
+ * checks each against its row all over again: the review was read some time
+ * ago, and the ids come from the client. Anything that no longer holds stops
+ * the whole import; a transfer never silently becomes an expense.
+ */
+async function lockTransferSides(
+  tx: Executor,
+  ctx: UserContext,
+  account: AccountRow,
+  rows: readonly ConfirmImportRow[],
+): Promise<Map<string, TransferSide>> {
+  const sides = new Map<string, TransferSide>();
+  const ids = rows.flatMap((row) => row.transferWith ?? []);
+  if (ids.length === 0) return sides;
+  const locked = await tx
+    .select()
+    .from(transactions)
+    .where(
+      and(eq(transactions.userId, ctx.userId), inArray(transactions.id, ids)),
+    )
+    .orderBy(asc(transactions.id))
+    .for("update");
+  const shared = await tx
+    .select({ id: sharedExpenses.sourceTransactionId })
+    .from(sharedExpenses)
+    .where(
+      and(
+        inArray(sharedExpenses.sourceTransactionId, ids),
+        isNull(sharedExpenses.deletedAt),
+      ),
+    );
+  const fuel = await tx
+    .select({ id: fuelFillUps.transactionId })
+    .from(fuelFillUps)
+    .where(
+      and(
+        eq(fuelFillUps.userId, ctx.userId),
+        inArray(fuelFillUps.transactionId, ids),
+      ),
+    );
+  const taken = new Set([...shared, ...fuel].map((item) => item.id));
+  const byId = new Map(locked.map((entry) => [entry.id, entry]));
+  const accounts = new Map<string, AccountRow | null>();
+  for (const row of rows) {
+    if (!row.transferWith) continue;
+    const entry = byId.get(row.transferWith);
+    const free =
+      entry !== undefined &&
+      entry.deletedAt === null &&
+      entry.status === "paid" &&
+      (entry.kind === "income" || entry.kind === "expense") &&
+      entry.transferId === null &&
+      entry.recurrenceId === null &&
+      entry.installmentPlanId === null &&
+      entry.goalId === null &&
+      entry.accountId !== account.id &&
+      !taken.has(entry.id) &&
+      areOppositeSides(row, entry);
+    if (free && !accounts.has(entry.accountId)) {
+      accounts.set(
+        entry.accountId,
+        await requireAccount(tx, ctx.userId, entry.accountId).catch(
+          (error: unknown) => {
+            // Archived since the review.
+            if (error instanceof DomainError) return null;
+            throw error;
+          },
+        ),
+      );
+    }
+    const other = free ? accounts.get(entry.accountId) : null;
+    if (
+      !free ||
+      !other ||
+      !canPairAsTransfer({
+        rowAmountCents: row.amountCents,
+        rowAccountType: account.type,
+        otherAccountType: other.type,
+      })
+    ) {
+      const [where] = entry
+        ? await tx
+            .select({ name: finAccounts.name })
+            .from(finAccounts)
+            .where(
+              and(
+                eq(finAccounts.id, entry.accountId),
+                eq(finAccounts.userId, ctx.userId),
+              ),
+            )
+        : [];
+      throw new DomainError(
+        `“${entry?.description ?? row.description.trim()}”${where ? `, em ${where.name},` : ""} mudou depois da revisão. Leia o arquivo de novo.`,
+      );
+    }
+    sides.set(row.externalId, { entry, account: other });
+  }
+  return sides;
+}
+
+/** Ids of the invoices with these dates, each created or read once. */
+function invoiceIds(tx: Executor, ctx: UserContext) {
+  const known = new Map<string, string>();
+  return async (accountId: string, dates: InvoiceDates) => {
+    const key = `${accountId}|${isoMonth(dates.referenceMonth)}`;
+    const id =
+      known.get(key) ?? (await ensureInvoice(tx, ctx.userId, accountId, dates));
+    known.set(key, id);
+    return id;
+  };
+}
+
+/**
+ * Turns the locked entries into the other leg of their transfer, keeping what
+ * the person or the bank wrote on them, and returns how each one was before.
+ */
+async function convertToTransfers(
+  tx: Executor,
+  conversions: readonly {
+    side: TransferSide;
+    transferId: string;
+    /** Set when the entry is on a card: the invoice this payment settled. */
+    invoiceId: string | null;
+  }[],
+): Promise<ImportConvertedEntry[]> {
+  if (conversions.length === 0) return [];
+  const ids = conversions.map(({ side }) => side.entry.id);
+  const tagRows = await tx
+    .select()
+    .from(transactionTags)
+    .where(inArray(transactionTags.transactionId, ids));
+  await tx
+    .delete(transactionTags)
+    .where(inArray(transactionTags.transactionId, ids));
+  const before: ImportConvertedEntry[] = [];
+  for (const { side, transferId, invoiceId } of conversions) {
+    const { entry } = side;
+    await tx
+      .update(transactions)
+      .set({ kind: "transfer", transferId, categoryId: null, invoiceId })
+      .where(eq(transactions.id, entry.id));
+    before.push({
+      id: entry.id,
+      transferId,
+      kind: kindOf(entry.amountCents),
+      categoryId: entry.categoryId,
+      invoiceId: entry.invoiceId,
+      occurredOn: entry.occurredOn,
+      tagIds: tagRows
+        .filter((tag) => tag.transactionId === entry.id)
+        .map((tag) => tag.tagId),
+    });
+  }
+  return before;
 }
 
 /**
@@ -249,6 +545,9 @@ function assertRows(ctx: UserContext, rows: readonly ConfirmImportRow[]) {
  * (positive), paid when dated today or earlier, attached to the card invoice
  * of their date on a credit card. Rows whose external id already exists in
  * the account are skipped (ON CONFLICT DO NOTHING) and counted.
+ *
+ * A row confirmed as a transfer (`transferWith`) comes in as one leg and the
+ * entry of the other account becomes the other, each with its bank's date.
  */
 export async function confirmImport(
   ctx: UserContext,
@@ -293,40 +592,78 @@ export async function confirmImport(
       },
     });
 
-    const invoices = new Map<string, string>();
-    const invoiceId = async (date: string) => {
-      if (!account.cycle) return null;
-      const dates: InvoiceDates = invoiceFor(parse(date), account.cycle);
-      const key = isoMonth(dates.referenceMonth);
-      const known = invoices.get(key);
-      if (known) return known;
-      const id = await ensureInvoice(tx, ctx.userId, account.id, dates);
-      invoices.set(key, id);
-      return id;
+    const sides = await lockTransferSides(tx, ctx, account, input.rows);
+    const invoiceIdOf = invoiceIds(tx, ctx);
+    const calendar: HolidayCalendar = holidayCalendar(
+      sides.size === 0
+        ? []
+        : calendarYearsFor([
+            ...input.rows.map((row) => row.occurredOn),
+            ...[...sides.values()].map((side) => side.entry.occurredOn),
+          ]),
+    );
+    /** The invoice the leg that enters a card pays; null outside cards. */
+    const paidInvoice = async (
+      card: AccountRow,
+      amountCents: number,
+      dates: [string, string],
+    ) => {
+      if (!card.cycle || amountCents < 0) return null;
+      const paidOn = dates[0] < dates[1] ? dates[0] : dates[1];
+      return invoiceIdOf(
+        card.id,
+        invoicePaidOn(parse(paidOn), card.cycle, calendar),
+      );
     };
 
     const paidAt = new Date();
     const values: (typeof transactions.$inferInsert)[] = [];
     for (const row of input.rows) {
       const paid = row.occurredOn <= ctx.todayIso;
-      values.push({
+      const side = sides.get(row.externalId);
+      const base = {
         id: uuidv7(),
         userId: ctx.userId,
         accountId: account.id,
-        categoryId: row.categoryId,
-        kind: kindOf(row.amountCents) as TxnKind,
-        status: paid ? "paid" : "pending",
+        status: paid ? ("paid" as const) : ("pending" as const),
         paidAt: paid ? paidAt : null,
         amountCents: row.amountCents,
         description: row.description.trim(),
         occurredOn: row.occurredOn,
         importId,
         externalId: row.externalId,
-        invoiceId: await invoiceId(row.occurredOn),
-      });
+      };
+      values.push(
+        side
+          ? {
+              ...base,
+              kind: "transfer",
+              transferId: uuidv7(),
+              categoryId: null,
+              invoiceId: await paidInvoice(account, row.amountCents, [
+                row.occurredOn,
+                side.entry.occurredOn,
+              ]),
+            }
+          : {
+              ...base,
+              kind: kindOf(row.amountCents),
+              categoryId: row.categoryId,
+              invoiceId: account.cycle
+                ? await invoiceIdOf(
+                    account.id,
+                    invoiceFor(parse(row.occurredOn), account.cycle),
+                  )
+                : null,
+            },
+      );
     }
 
-    const inserted: { occurredOn: string }[] = [];
+    const inserted: {
+      occurredOn: string;
+      externalId: string | null;
+      transferId: string | null;
+    }[] = [];
     for (let start = 0; start < values.length; start += INSERT_CHUNK) {
       const chunk = values.slice(start, start + INSERT_CHUNK);
       inserted.push(
@@ -334,9 +671,30 @@ export async function confirmImport(
           .insert(transactions)
           .values(chunk)
           .onConflictDoNothing()
-          .returning({ occurredOn: transactions.occurredOn })),
+          .returning({
+            occurredOn: transactions.occurredOn,
+            externalId: transactions.externalId,
+            transferId: transactions.transferId,
+          })),
       );
     }
+
+    // Only the rows that did come in: a skipped one converts nothing.
+    const conversions: Parameters<typeof convertToTransfers>[1][number][] = [];
+    for (const row of inserted) {
+      const side = sides.get(row.externalId ?? "");
+      if (!side || !row.transferId) continue;
+      conversions.push({
+        side,
+        transferId: row.transferId,
+        invoiceId: await paidInvoice(side.account, side.entry.amountCents, [
+          row.occurredOn,
+          side.entry.occurredOn,
+        ]),
+      });
+    }
+    const converted = await convertToTransfers(tx, conversions);
+
     const skipped = values.length - inserted.length;
     await tx
       .update(imports)
@@ -346,6 +704,7 @@ export async function confirmImport(
           duplicates: input.duplicates + skipped,
           imported: inserted.length,
         },
+        converted: converted.length > 0 ? converted : null,
       })
       .where(eq(imports.id, importId));
 
@@ -355,6 +714,7 @@ export async function confirmImport(
       importId,
       imported: inserted.length,
       skipped,
+      transfers: converted.length,
       start: dates[0] ?? null,
       end,
       month: end ? statementMonth(ctx, end) : null,
@@ -372,28 +732,225 @@ export function statementMonth(ctx: UserContext, date: string): string {
   return `${label.year}-${String(label.month).padStart(2, "0")}`;
 }
 
+/** Cycles of the person's cards among `accountIds`, archived ones included. */
+async function cardCycles(
+  tx: Executor,
+  ctx: UserContext,
+  accountIds: readonly string[],
+): Promise<Map<string, CardCycle>> {
+  if (accountIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      accountId: creditCardDetails.accountId,
+      closingDay: creditCardDetails.closingDay,
+      dueDay: creditCardDetails.dueDay,
+    })
+    .from(creditCardDetails)
+    .innerJoin(finAccounts, eq(finAccounts.id, creditCardDetails.accountId))
+    .where(
+      and(
+        eq(finAccounts.userId, ctx.userId),
+        inArray(creditCardDetails.accountId, [...accountIds]),
+      ),
+    );
+  return new Map(rows.map(({ accountId, ...cycle }) => [accountId, cycle]));
+}
+
+/**
+ * Entries of other accounts whose transfer is being undone go back to plain
+ * income or expenses. The ones this import converted get back what it took
+ * (category if still active, tags and invoice that still exist); the ones a
+ * later import linked to rows of this one have nothing to get back. Edits
+ * made since (amount, date, description) stay, and so does a deletion.
+ */
+async function revertToEntries(
+  tx: Executor,
+  ctx: UserContext,
+  legs: readonly LedgerRow[],
+  converted: readonly ImportConvertedEntry[],
+): Promise<void> {
+  if (legs.length === 0) return;
+  const beforeOf = new Map(
+    legs.flatMap((leg) => {
+      const before = converted.find(
+        (item) => item.id === leg.id && item.transferId === leg.transferId,
+      );
+      return before ? [[leg.id, before] as const] : [];
+    }),
+  );
+  const categoryIds = [...beforeOf.values()].flatMap(
+    (item) => item.categoryId ?? [],
+  );
+  const activeCategories = new Set(
+    categoryIds.length === 0
+      ? []
+      : (
+          await tx
+            .select({ id: categories.id, kind: categories.kind })
+            .from(categories)
+            .where(
+              and(
+                eq(categories.userId, ctx.userId),
+                inArray(categories.id, categoryIds),
+                isNull(categories.archivedAt),
+              ),
+            )
+        ).map((row) => `${row.kind}|${row.id}`),
+  );
+  const tagIds = [...beforeOf.values()].flatMap((item) => item.tagIds);
+  const existingTags = new Set(
+    tagIds.length === 0
+      ? []
+      : (
+          await tx
+            .select({ id: tags.id })
+            .from(tags)
+            .where(and(eq(tags.userId, ctx.userId), inArray(tags.id, tagIds)))
+        ).map((row) => row.id),
+  );
+  const cycles = await cardCycles(tx, ctx, [
+    ...new Set(legs.map((leg) => leg.accountId)),
+  ]);
+  const invoiceIdOf = invoiceIds(tx, ctx);
+
+  for (const leg of legs) {
+    const before = beforeOf.get(leg.id);
+    const kind = kindOf(leg.amountCents);
+    const cycle = cycles.get(leg.accountId);
+    // A date changed since moves the entry to that date's invoice.
+    const invoiceId = !cycle
+      ? null
+      : before?.invoiceId && before.occurredOn === leg.occurredOn
+        ? before.invoiceId
+        : await invoiceIdOf(
+            leg.accountId,
+            invoiceFor(parse(leg.occurredOn), cycle),
+          );
+    await tx
+      .update(transactions)
+      .set({
+        kind,
+        transferId: null,
+        categoryId:
+          before?.categoryId &&
+          activeCategories.has(`${kind}|${before.categoryId}`)
+            ? before.categoryId
+            : null,
+        invoiceId,
+      })
+      .where(eq(transactions.id, leg.id));
+    const back = (before?.tagIds ?? []).filter((id) => existingTags.has(id));
+    if (back.length > 0) {
+      await tx
+        .insert(transactionTags)
+        .values(back.map((tagId) => ({ transactionId: leg.id, tagId })))
+        .onConflictDoNothing();
+    }
+  }
+}
+
 /**
  * "Desfazer importação": soft-deletes every entry of the import still in the
  * ledger, for 24 hours after it. Their external ids are released, so the same
  * file can be imported again (the entries stay restorable until the purge).
+ * Transfers fall apart with it: the side in another account becomes a plain
+ * entry again (`reverted` counts those still in the ledger). A recurrence
+ * created from one of its entries ("Isso parece mensal") goes with it.
  */
 export async function undoImport(
   ctx: UserContext,
   importId: string,
   now: number = Date.now(),
-): Promise<{ undone: number }> {
+): Promise<{ undone: number; reverted: number }> {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ id: imports.id, createdAt: imports.createdAt })
+      .select({
+        id: imports.id,
+        createdAt: imports.createdAt,
+        converted: imports.converted,
+      })
       .from(imports)
       .where(and(eq(imports.id, importId), eq(imports.userId, ctx.userId)))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!row) throw notFound("Importação");
     if (now - row.createdAt.getTime() > UNDO_WINDOW_MS) {
       throw new DomainError(
         "Só dá para desfazer uma importação nas primeiras 24 horas.",
       );
     }
+    const converted = row.converted ?? [];
+
+    // Everything this may touch, in id order like every other lock: the rows
+    // of the import, both legs of their transfers and the occurrences of the
+    // recurrences suggested from them, deleted ones included.
+    const ownTransfers = tx
+      .select({ id: transactions.transferId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, ctx.userId),
+          eq(transactions.importId, row.id),
+          isNotNull(transactions.transferId),
+        ),
+      );
+    const ownRecurrences = tx
+      .select({ id: transactions.recurrenceId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, ctx.userId),
+          eq(transactions.importId, row.id),
+          isNotNull(transactions.recurrenceId),
+        ),
+      );
+    const locked = await tx
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, ctx.userId),
+          or(
+            eq(transactions.importId, row.id),
+            inArray(transactions.transferId, ownTransfers),
+            inArray(transactions.recurrenceId, ownRecurrences),
+            converted.length > 0
+              ? inArray(
+                  transactions.id,
+                  converted.map((item) => item.id),
+                )
+              : undefined,
+          ),
+        ),
+      )
+      .orderBy(asc(transactions.id))
+      .for("update");
+    const own = locked.filter((entry) => entry.importId === row.id);
+    const transferIds = own.flatMap((entry) => entry.transferId ?? []);
+    // Read again with the rows locked: a leg linked while this waited.
+    const legs =
+      transferIds.length === 0
+        ? []
+        : (
+            await tx
+              .select()
+              .from(transactions)
+              .where(
+                and(
+                  eq(transactions.userId, ctx.userId),
+                  inArray(transactions.transferId, transferIds),
+                ),
+              )
+              .orderBy(asc(transactions.id))
+              .for("update")
+          ).filter((entry) => entry.importId !== row.id);
+
+    for (const recurrenceId of new Set(
+      own.flatMap((entry) => entry.recurrenceId ?? []),
+    )) {
+      await removeSuggested(tx, ctx.userId, recurrenceId);
+    }
+
     const undone = await tx
       .update(transactions)
       .set({ deletedAt: new Date(), externalId: null })
@@ -405,7 +962,27 @@ export async function undoImport(
         ),
       )
       .returning({ id: transactions.id });
-    return { undone: undone.length };
+    // The deleted side is a plain entry too: a leg never stays alone.
+    if (transferIds.length > 0) {
+      await tx
+        .update(transactions)
+        .set({
+          kind: sql`case when ${transactions.amountCents} < 0 then 'expense' else 'income' end::txn_kind`,
+          transferId: null,
+        })
+        .where(
+          and(
+            eq(transactions.userId, ctx.userId),
+            eq(transactions.importId, row.id),
+            isNotNull(transactions.transferId),
+          ),
+        );
+    }
+    await revertToEntries(tx, ctx, legs, converted);
+    return {
+      undone: undone.length,
+      reverted: legs.filter((leg) => leg.deletedAt === null).length,
+    };
   });
 }
 

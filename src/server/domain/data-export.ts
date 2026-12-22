@@ -50,6 +50,7 @@ import {
   personalGoals,
   pushSubscriptions,
   rangeReadings,
+  recurrenceDismissals,
   recurrences,
   recurrenceTags,
   savingCommitments,
@@ -93,6 +94,7 @@ export const EXPORTED_USER_TABLES = [
   "installment_plans",
   "recurrences",
   "expense_type_rules",
+  "recurrence_dismissals",
   "goals",
   "budgets",
   "saving_commitments",
@@ -313,6 +315,14 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
         .where(eq(recurrences.userId, userId))
     ).map((row): [string, string] => [row.recurrenceId, row.tagId]),
   );
+  const dismissalRows = await tx
+    .select({
+      merchantKey: recurrenceDismissals.merchantKey,
+      createdAt: recurrenceDismissals.createdAt,
+    })
+    .from(recurrenceDismissals)
+    .where(eq(recurrenceDismissals.userId, userId))
+    .orderBy(recurrenceDismissals.merchantKey);
 
   const expenseTypeRuleRows = await tx
     .select(expenseTypeRuleColumns)
@@ -469,6 +479,7 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
       tagIds: recurrenceTagIds.get(row.id) ?? [],
     })),
     expenseTypeRules: expenseTypeRuleRows,
+    recurrenceDismissals: dismissalRows,
     goals: goalRows,
     budgets: budgetRows,
     savingCommitments: savingCommitmentRows,

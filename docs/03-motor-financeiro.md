@@ -458,6 +458,10 @@ Ao criar um cartão, a "Fatura atual (valor devido hoje)" vira um lançamento de
 
 A migração `0015_card_opening_invoice` moveu o saldo inicial dos cartões que já existiam para esse lançamento, na fatura do dia em que o cartão foi criado. Ela só toca cartões com saldo inicial diferente de 0, então rodar de novo não muda nada.
 
+### 9.5 Fatura paga por transferência importada
+
+Quando a importação confirma o pagamento de um cartão, a perna que entra no cartão aponta para a fatura **paga** (`invoicePaidOn`, com a menor das duas datas): a fatura anterior, se a data é até o próximo dia útil depois do vencimento dela; senão, a seguinte. Usa o calendário bancário (§10.3).
+
 ---
 
 ## 10. Recorrência, período financeiro e dias úteis
@@ -495,6 +499,8 @@ export function occurrencesBetween(r: Recurrence, from: LocalDate, to: LocalDate
   - **Este e os próximos**: encerra a regra em `data − 1`, cria regra nova a partir de `data` e regenera os pendentes futuros.
   - **Todos**: altera a regra e os pendentes futuros; lançamentos já pagos não mudam.
 - "Assinatura" (bloco do Início, doc 02 §6.3): recorrência de despesa mensal (`interval = 1`) ativa. O aumento compara o próximo débito com a última ocorrência antes do início do mês financeiro atual, seguindo a divisão de "Este e os próximos" (a regra que terminou em `data − 1` faz parte da mesma série).
+
+- **Sugestão mensal** (depois de importar, `detectMonthly`): despesas pagas da mesma conta e estabelecimento, sem recorrência, parcela, transferência ou meta. As 3 últimas com intervalos de 26 a 35 dias, valores a até 10% da última, que veio desta importação e tem até 35 dias. O dia é o mais comum (todas no último dia: 31). Fica fora o que foi dispensado, o que já tem recorrência (mesmo estabelecimento, ou mensal ativa na conta com valor parecido e dia a até 3). Ao aceitar, a despesa importada vira a primeira ocorrência e só se criam datas depois de hoje (e ao menos 15 dias depois dela), pendentes; datas com um lançamento do mesmo estabelecimento a até 3 dias são puladas.
 
 ### 10.2 Mês financeiro
 

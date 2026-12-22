@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { iso, parse } from "./dates";
+import { holidayCalendar } from "./business-days";
+import { iso, isoMonth, parse } from "./dates";
 import {
   type CardCycle,
   invoiceFor,
   invoiceForReferenceMonth,
   invoiceOutstandingCents,
+  invoicePaidOn,
   invoiceStatus,
   isValidCardCycle,
 } from "./invoices";
@@ -100,6 +102,32 @@ describe("invoiceForReferenceMonth", () => {
         },
       ),
     ).toThrow(RangeError);
+  });
+});
+
+describe("invoicePaidOn", () => {
+  const calendar = holidayCalendar([2025, 2026, 2027]);
+  const month = (date: string, card: CardCycle) =>
+    isoMonth(invoicePaidOn(D(date), card, calendar).referenceMonth);
+
+  it("takes the closed invoice up to the business day after it is due", () => {
+    // Closes on the 1st, due on the 10th; 10/nov/2026 is a Tuesday.
+    const card = { closingDay: 1, dueDay: 10 };
+    expect(month("2026-11-01", card)).toBe("2026-11");
+    expect(month("2026-11-10", card)).toBe("2026-11");
+    expect(month("2026-11-11", card)).toBe("2026-11");
+    expect(month("2026-11-12", card)).toBe("2026-12");
+    // 10/out/2026 is a Saturday and Monday the 12th a holiday.
+    expect(month("2026-10-13", card)).toBe("2026-10");
+    expect(month("2026-10-14", card)).toBe("2026-11");
+  });
+
+  it("counts a payment before the closing for the previous one, if in time", () => {
+    // Due on the 5th of the month after closing on the 28th.
+    const card = { closingDay: 28, dueDay: 5 };
+    expect(month("2025-12-28", card)).toBe("2026-01");
+    expect(month("2026-01-05", card)).toBe("2026-01");
+    expect(month("2026-01-20", card)).toBe("2026-02");
   });
 });
 

@@ -29,6 +29,7 @@ const base: StatementItem = {
   goalId: null,
   expenseType: "variable",
   expenseTypeSource: null,
+  dateLocked: false,
 };
 
 describe("fieldPatch", () => {
