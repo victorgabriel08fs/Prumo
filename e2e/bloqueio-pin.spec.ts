@@ -1,3 +1,6 @@
+import { expectNoA11yViolations } from "./axe";
+import { LIA_EMAIL, LIA_PASSWORD, LIA_PIN, markRecapSeen } from "./demo";
+import { waitUntilHydrated } from "./ready";
 import {
   type Browser,
   type BrowserContext,
@@ -6,9 +9,7 @@ import {
   type Locator,
   type Page,
   test,
-} from "@playwright/test";
-import { expectNoA11yViolations } from "./axe";
-import { LIA_EMAIL, LIA_PASSWORD, LIA_PIN, markRecapSeen } from "./demo";
+} from "./test";
 
 // Desbloqueio por PIN (doc 01 §11.3, doc 02 §6.1 e §6.14). O servidor de e2e
 // roda com IDLE_LOCK_SECONDS=20; a Lia tem a flag `bloqueio_inatividade` e o
@@ -42,6 +43,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Senha", { exact: true }).fill(LIA_PASSWORD);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await waitUntilHydrated(page);
   await markRecapSeen(page);
 }
 

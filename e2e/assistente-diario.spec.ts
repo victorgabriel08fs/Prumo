@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
 import { journalDemoDays } from "../scripts/demo-dates";
 import { parse } from "../src/lib/finance";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE } from "./demo";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Assistente, diário (behind assistente_pessoal). The demo turns the flag on

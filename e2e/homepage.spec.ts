@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { SPLASH_SIZES } from "../src/lib/brand/splash";
 import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 
 // Homepage pública (doc 02 §6.19): estática, sem sessão, sem cadastro. Quem
 // já tem sessão nunca a vê (o proxy manda para /inicio).

@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { devices, expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   BRUNO_EMAIL,
@@ -9,6 +8,8 @@ import {
   OWNER_PASSKEY,
   PASSWORD,
 } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { devices, expect, test } from "./test";
 
 // Administração asks for a session opened (or confirmed) with a passkey
 // (doc 01 §11.9). auth.setup.ts registered Ana's passkey on a virtual
@@ -37,6 +38,7 @@ test("senha sozinha não abre a Administração; confirmar com a passkey abre", 
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await waitUntilHydrated(page);
   await markRecapSeen(page);
 
   // The authenticator comes after the password sign-in: it is a second device.
@@ -126,6 +128,7 @@ test("quem não é administrador recebe a página 404 na confirmação e na Admi
   await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
+  await waitUntilHydrated(page);
   await markRecapSeen(page);
 
   // The 404 page instead of the content (the status is 200 once it streams).

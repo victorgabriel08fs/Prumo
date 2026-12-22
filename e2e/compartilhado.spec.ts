@@ -1,13 +1,7 @@
-import {
-  type Browser,
-  devices,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_EMAIL, BRUNO_STATE } from "./demo";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { type Browser, devices, expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Finanças compartilhadas (ADR-13, doc 02 §6.18), as Ana (the demo's owner)

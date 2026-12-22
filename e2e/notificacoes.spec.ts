@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { actionSaved } from "./demo";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Ajustes › Notificações (doc 02 §6.14), behind the notificacoes_push flag,

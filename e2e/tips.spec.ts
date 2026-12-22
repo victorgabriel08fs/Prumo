@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { actionSaved, OWNER_STATE, setTips } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { expect, type Page, test } from "./test";
 
 // Tips and novidades (doc 02 §6.16). The suite runs with the balloons off
 // (see auth.setup.ts); these tests turn them on, play the first-access
@@ -35,6 +36,7 @@ async function reviewTips(page: Page) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: /^Rever dicas/ }).click();
   await expect(page).toHaveURL(/\/inicio$/, { timeout: 30_000 });
+  await waitUntilHydrated(page);
 }
 
 test.afterAll(async ({ browser }) => {

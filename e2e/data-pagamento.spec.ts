@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { expect, type Page, test } from "./test";
 
 // Marcar como pago pergunta quando foi o pagamento (doc 02 §6.5), como Ana.
 // Cria os próprios lançamentos (uma conta fixa, com "Todo mês", e uma variável,

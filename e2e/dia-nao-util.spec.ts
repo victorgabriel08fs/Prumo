@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { condominioMonth } from "./demo";
 import { BIG_TEXT, clippedValues, expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Conta que vence em dia não útil (doc 02 §6.3, §6.4, §6.6, §5.7), as Ana: o

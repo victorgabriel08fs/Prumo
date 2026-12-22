@@ -1,17 +1,18 @@
 import { readFile } from "node:fs/promises";
 import {
-  type BrowserContext,
-  expect,
-  type Page,
-  type Route,
-  test,
-} from "@playwright/test";
-import {
   BRUNO_EMAIL,
   BRUNO_PASSWORD,
   markRecapSeen,
   OWNER_STATE,
 } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import {
+  type BrowserContext,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from "./test";
 
 // Changing accounts on one device (doc 02 §6.1). Signing in and out are full
 // page loads, so nothing kept in memory (the sign-in form, stores, pages the
@@ -60,6 +61,7 @@ async function signInAsBruno(page: Page) {
   await markDocument(page);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
+  await waitUntilHydrated(page);
   await markRecapSeen(page);
   await expect(page.getByRole("heading", { name: /, Bruno$/ })).toBeVisible({
     timeout: 30_000,
@@ -77,6 +79,8 @@ async function signOut(page: Page) {
   await expect(page).toHaveURL(/\/entrar$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
   expect(await stillMarked(page), "sair carrega a página de novo").toBe(false);
+  // A full load no goto waited for: hydrate before anyone types.
+  await waitUntilHydrated(page);
 }
 
 test("trocar de conta no aparelho não leva nada da conta anterior", async ({

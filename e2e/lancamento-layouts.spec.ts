@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { yesterdayMonth } from "./demo";
 import { openNewEntry, setEntryLayout } from "./lancamento";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Os dois layouts da Nova transação (doc 02 §6.5, §6.14): "Tudo numa tela"
@@ -100,6 +101,15 @@ test("Tudo numa tela: lança com Adicionar outra e fecha ao salvar sem ele", asy
   await expect(page.getByText("Despesa de R$ 7,00 salva")).toBeVisible({
     timeout: 15_000,
   });
+  // The toast sits above Salvar and the toggle, never over them.
+  await expect
+    .poll(async () => {
+      const toast = await page.locator("[data-sonner-toast]").boundingBox();
+      const button = await toggle.boundingBox();
+      if (!toast || !button) return Number.NaN;
+      return button.y - (toast.y + toast.height);
+    })
+    .toBeGreaterThanOrEqual(0);
   // Stays open, cleared, back on the keypad.
   await expect(sheet).toBeVisible();
   await expect(sheet.getByPlaceholder("Descrição (opcional)")).toHaveValue("");
@@ -171,7 +181,7 @@ test("Duas etapas: valor, Continuar, detalhes, salvar; e voltar pelo resumo", as
   await expect(details).toBeHidden({ timeout: 15_000 });
 
   // The new entry is in the Extrato; and back to one screen.
-  await page.goto("/extrato");
+  await page.goto(`/extrato?mes=${yesterdayMonth()}`);
   await expect(
     page.getByRole("button", { name: new RegExp(`Jantar ${RUN}`) }).first(),
   ).toBeVisible({ timeout: 30_000 });

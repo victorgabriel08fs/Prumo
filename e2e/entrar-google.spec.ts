@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, test } from "./test";
 
 // Entrar com Google (ADR-15): the flag entrar_com_google is off by default.
 // Google itself is never reached: accounts.google.com is intercepted and the

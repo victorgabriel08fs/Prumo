@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { EMAIL, PASSWORD } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Every test runs with the session saved by auth.setup.ts, except those in
@@ -156,6 +157,7 @@ test("o tema escolhido fica na conta: vale depois de recarregar e em outro apare
   await other.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await other.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(other).toHaveURL(/\/inicio/, { timeout: 30_000 });
+  await waitUntilHydrated(other);
   await expect(other.locator("html")).toHaveAttribute("data-theme", "light", {
     timeout: 30_000,
   });

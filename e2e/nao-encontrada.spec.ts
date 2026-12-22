@@ -1,4 +1,4 @@
-import { devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, type Page, test } from "./test";
 
 // The 404 page (doc 02 §8) wherever it shows: in pt-BR, on the app's theme,
 // inside one <main> and with a single brand row. The in-app case turns a flag

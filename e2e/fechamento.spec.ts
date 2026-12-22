@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Relatórios › Fechamento (doc 02 §6.12, doc 03 §12): how the last closed month

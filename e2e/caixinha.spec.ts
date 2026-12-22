@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Caixinha (doc 02 §6.7, doc 03 §12): an account that counts in the net worth

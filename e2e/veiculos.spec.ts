@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE } from "./demo";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Veículos (flag `veiculos`, doc 02 §6.21): Ana tem a flag e o "Onix" do demo;
@@ -433,6 +433,8 @@ test.describe("Ana, com a flag", () => {
     await dialog.getByLabel("Odômetro agora").fill("100");
     await dialog.getByLabel("Autonomia no painel").fill("330");
     await dialog.getByRole("button", { name: "Salvar leitura" }).click();
+    // The focus goes to the field, and its message stays there with it.
+    await expect(dialog.getByLabel("Odômetro agora")).toBeFocused();
     await expect(dialog.getByText(/não pode ser menor/)).toBeVisible();
     await expect(result).toBeHidden();
 

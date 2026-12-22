@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE } from "./demo";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Assistente, hábitos (behind assistente_pessoal). The demo turns the flag on

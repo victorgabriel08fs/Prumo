@@ -1,11 +1,3 @@
-import {
-  type BrowserContext,
-  devices,
-  expect,
-  type Locator,
-  type Page,
-  test,
-} from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   actionSaved,
@@ -15,6 +7,15 @@ import {
   RAFA_PASSWORD,
 } from "./demo";
 import { expectNoHorizontalScroll } from "./layout";
+import { waitUntilHydrated } from "./ready";
+import {
+  type BrowserContext,
+  devices,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "./test";
 import { chooseTheme } from "./theme";
 
 // Avisos do Assistente em Ajustes › Notificações: só com a flag
@@ -189,6 +190,7 @@ test.describe("Rafa, com as flags e sem autorização", () => {
     await rafa.getByLabel("Senha", { exact: true }).fill(RAFA_PASSWORD);
     await rafa.getByRole("button", { name: "Entrar com senha" }).click();
     await expect(rafa).toHaveURL(/\/inicio/, { timeout: 60_000 });
+    await waitUntilHydrated(rafa);
     await markRecapSeen(rafa);
   });
 

@@ -1,12 +1,7 @@
 import { readFile } from "node:fs/promises";
-import {
-  type BrowserContext,
-  devices,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { waitUntilHydrated } from "./ready";
+import { type BrowserContext, devices, expect, type Page, test } from "./test";
 
 // Exportar todos os dados e Excluir minha conta (Ajustes › Dados, doc 02
 // §6.14). Ana (administradora, dona do app) convida "Fábio Exclusão", uma
@@ -108,6 +103,8 @@ test("excluir minha conta pede o e-mail, apaga e leva a /entrar com o aviso", as
   // password no longer works.
   await guest.goto("/inicio");
   await expect(guest).toHaveURL(/\/entrar/);
+  // The redirect may land after goto returned: hydrate before typing.
+  await waitUntilHydrated(guest);
   await guest.getByLabel("E-mail").fill(EMAIL);
   await guest.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await guest.getByRole("button", { name: "Entrar com senha" }).click();
