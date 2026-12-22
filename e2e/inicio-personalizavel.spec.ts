@@ -20,6 +20,7 @@ test.describe.configure({ mode: "serial" });
 const DEFAULT_ORDER = [
   "balance",
   "month-totals",
+  "savings",
   "budget",
   "upcoming-bills",
   "accounts",
@@ -30,6 +31,7 @@ const CALENDAR_SECOND = [
   "balance",
   "spending-calendar",
   "month-totals",
+  "savings",
   "budget",
   "upcoming-bills",
   "accounts",
@@ -117,16 +119,16 @@ test("personaliza pelo teclado, salva e vale depois de recarregar e em outro apa
   // that moved the row, disabled (not removed from the tab order) at the top.
   const up = sheet.getByRole("button", { name: "Subir Calendário de gastos" });
   await up.focus();
-  for (let step = 0; step < 7; step++) await page.keyboard.press("Enter");
+  for (let step = 0; step < 8; step++) await page.keyboard.press("Enter");
   await expect(up).toBeFocused();
   await expect(up).toHaveAttribute("aria-disabled", "true");
   await expect(sheet.locator("output")).toHaveText(
-    "Calendário de gastos na posição 2 de 18.",
+    "Calendário de gastos na posição 2 de 19.",
   );
   // One more Enter at the top changes nothing.
   await page.keyboard.press("Enter");
   await expect(sheet.locator("output")).toHaveText(
-    "Calendário de gastos na posição 2 de 18.",
+    "Calendário de gastos na posição 2 de 19.",
   );
 
   const saved = homeSaved(page);

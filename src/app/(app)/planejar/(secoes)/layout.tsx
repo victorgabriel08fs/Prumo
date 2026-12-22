@@ -26,7 +26,7 @@ export default function PlanejarLayout({ children }: { children: ReactNode }) {
         title="Planejar"
         actions={
           <Button asChild variant="tonal" size="sm">
-            <Link href={SAVINGS_HREF}>
+            <Link href={SAVINGS_HREF} data-tip="savings-link">
               <PiggyBank aria-hidden="true" />
               Economizar
             </Link>

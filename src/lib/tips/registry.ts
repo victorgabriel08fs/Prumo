@@ -173,7 +173,8 @@ export const TIPS: readonly Tip[] = [
     id: "novidade-relatorios",
     kind: "novidade",
     routes: ["/relatorios/*"],
-    anchor: "report-tab-fluxo",
+    // The tabs as a whole: on a phone, Fluxo starts past the edge of them.
+    anchor: "report-tabs",
     title: "Três relatórios novos",
     body: "Fluxo mostra o saldo dia a dia até o fim do mês; Patrimônio, como ele evolui; e o Calendário, em que dias você gasta mais.",
     since: "2026-10-16",
@@ -643,6 +644,31 @@ export const TIPS: readonly Tip[] = [
     order: 20,
     when: { hasAccounts: true },
     placement: ["top", "bottom"],
+  },
+
+  // Novidades de 22/dez/2026 --------------------------------------------------
+  {
+    id: "novidade-economizar",
+    kind: "novidade",
+    routes: ["/planejar/orcamentos", "/planejar/metas", "/planejar/simulador"],
+    anchor: "savings-link",
+    title: "Onde dá para economizar",
+    body: "Compare seus gastos com a sua própria média, aplique um limite e veja quando a reserva fica pronta.",
+    since: "2026-12-22",
+    order: 37,
+    icon: "target",
+    link: { href: "/planejar/economizar", label: "Ver Economizar" },
+  },
+  {
+    id: "gasto-fixo-variavel",
+    kind: "primeiros-passos",
+    routes: ["/relatorios/fixas-variaveis"],
+    anchor: "report-tab-fixas-variaveis",
+    title: "Fixa, parcela ou variável",
+    body: "Fixa se repete, parcela tem fim e variável muda com você. Toque num item da lista para corrigir o tipo.",
+    since: "2026-12-22",
+    order: 2,
+    when: { hasAccounts: true },
   },
 ];
 
