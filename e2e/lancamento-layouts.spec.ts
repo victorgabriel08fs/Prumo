@@ -219,6 +219,51 @@ test("Duas etapas: Adicionar outra volta ao passo 1 e o erro de valor fica no pa
   await expect(sheet).toBeHidden();
 });
 
+// An answer that arrived after the field lost the focus (the tap on Salvar) used
+// to tell the sheet that a list was open, and Esc stopped closing it.
+test("Duas etapas: sugestões que chegam depois do toque em Salvar não prendem o Esc", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await setEntryLayout(page, "steps");
+  const sheet = await openNewEntry(page);
+  // "Outra" was saved by the test above, so there is something to suggest.
+  let release = () => {};
+  const tapped = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/inicio*", async (route) => {
+    const body = route.request().postData() ?? "";
+    if (!body.includes('"q":"Outra')) return route.continue();
+    const response = await route.fetch();
+    await tapped;
+    await route.fulfill({ response });
+  });
+  const toggle = sheet.getByRole("button", {
+    name: "Adicionar outra em seguida",
+  });
+  if ((await toggle.getAttribute("aria-pressed")) !== "true") {
+    await toggle.click();
+  }
+  await sheet
+    .getByRole("group", { name: "Teclado numérico" })
+    .getByRole("button", { name: "6", exact: true })
+    .click();
+  await sheet.getByRole("button", { name: "Continuar" }).click();
+  const details = page.getByRole("dialog", { name: "Detalhes" });
+  const search = page.waitForRequest((request) =>
+    (request.postData() ?? "").includes('"q":"Outra'),
+  );
+  await details.getByPlaceholder("Descrição (opcional)").fill("Outra");
+  await search;
+  await details.getByRole("button", { name: "Salvar despesa" }).click();
+  release();
+  // The save goes out after the answer: actions run one at a time.
+  await expect(sheet).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+});
+
 for (const theme of ["Escuro", "Claro"] as const) {
   test(`os dois layouts, tema ${theme}: sem violações nem rolagem lateral`, async ({
     page,
