@@ -81,8 +81,10 @@ import { listInvoices, payInvoice } from "../src/server/domain/cards";
 import { createCategory } from "../src/server/domain/categories";
 import { setCategoryArchived } from "../src/server/domain/category-admin";
 import { getUserContext } from "../src/server/domain/context";
+import { setExpenseType } from "../src/server/domain/expense-type";
 import { reminderDedupeKey } from "../src/server/domain/notifications";
 import { loadUnusualSpending } from "../src/server/domain/reminders";
+import { applySavingLimit } from "../src/server/domain/savings";
 import {
   contribute,
   createBox,
@@ -448,13 +450,10 @@ async function main(): Promise<void> {
         income("13º salário", "Salário", 720_000, day(18)),
       );
 
+    // Energia: typed by hand, a different amount every month, and marked as
+    // fixed by its name below.
     await add(day(12), () =>
-      expense(
-        "Conta de luz",
-        "Contas da casa",
-        between(14_000, 24_000),
-        day(12),
-      ),
+      expense("Energia", "Contas da casa", between(14_000, 24_000), day(12)),
     );
     await add(day(2), () =>
       expense("Supermercado", "Mercado", between(26_000, 32_000), day(2)),
@@ -681,6 +680,8 @@ async function main(): Promise<void> {
       initialCents: 0,
       monthlyPlanCents: 100_000,
       expectedRate: { index: "cdi", pct: 1.02 },
+      // Ana's emergency reserve: six months of what her month costs.
+      reserveMonths: 6,
     },
     {
       userId,
@@ -723,6 +724,31 @@ async function main(): Promise<void> {
       expectedRate: null,
     })
     .returning({ id: goals.id });
+
+  // Economizar (doc 02 §6.22) -----------------------------------------------------
+  // "Todos com o nome Energia" are fixed.
+  const [energy] = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.description, "Energia"),
+      ),
+    )
+    .limit(1);
+  if (energy) {
+    await setExpenseType(ctx, energy.id, { type: "fixed", scope: "name" });
+  }
+  // Last month's trip leaves Restaurantes and Lazer well over Ana's average:
+  // two clear opportunities. Lazer already has its limit applied, to this
+  // month (after the 10th the app would aim at the next one, so it is applied
+  // as of the 10th); Restaurantes stays to be tried.
+  const applyDay = atDay(today.year, today.month, Math.min(today.day, 10));
+  await applySavingLimit(
+    { ...ctx, today: applyDay, todayIso: iso(applyDay) },
+    { categoryId: cat("Lazer"), limitCents: 20_000 },
+  );
 
   // Market rates (as the daily cron would sync them) ------------------------------
   const rates = [];
