@@ -33,6 +33,8 @@ import { formatBRL } from "@/lib/format/money";
 import { adjustmentIcon, adjustmentLabel } from "@/lib/transactions/kind-label";
 import type { ShareTarget } from "@/server/domain/sharing/groups";
 import type { TagItem } from "@/server/domain/tags";
+import { EXPENSE_TYPE_LABEL } from "./expense-type-model";
+import { ExpenseTypeSheet } from "./expense-type-sheet";
 import type { EditField } from "./field-patch";
 import {
   recurrenceLabel,
@@ -125,6 +127,7 @@ export function TransactionDetailSheet({
   const [divideError, setDivideError] = useState<string | null>(null);
   const [edit, setEdit] = useState<FieldEdit | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
   const formId = useId();
   const itemId = item?.id;
 
@@ -139,7 +142,10 @@ export function TransactionDetailSheet({
 
   // Closing the sheet closes the field sheet over it.
   useEffect(() => {
-    if (!open) setEditOpen(false);
+    if (!open) {
+      setEditOpen(false);
+      setTypeOpen(false);
+    }
   }, [open]);
 
   function editField(field: EditField) {
@@ -159,6 +165,12 @@ export function TransactionDetailSheet({
   const status = statusOf(item, today);
   const nonBusiness =
     pending && item.kind === "expense" ? (item.nonBusinessDue ?? null) : null;
+
+  // An installment is always an installment: no line to change it.
+  const expenseType =
+    item.kind === "expense" && item.expenseType !== "installment"
+      ? item.expenseType
+      : null;
 
   function requestDelete(target: StatementItem) {
     if (target.installment || target.recurring) setMode("delete");
@@ -437,6 +449,23 @@ export function TransactionDetailSheet({
                 spoken={fullDateLabel(item.occurredOn)}
                 onEdit={() => editField("date")}
               />
+              {expenseType ? (
+                <EditableFact
+                  label="Tipo de gasto"
+                  spoken={`${EXPENSE_TYPE_LABEL[expenseType]}${item.expenseTypeSource ? ", marcada por você" : ""}`}
+                  value={
+                    <>
+                      {EXPENSE_TYPE_LABEL[expenseType]}
+                      {item.expenseTypeSource ? (
+                        <span className="block text-caption font-normal text-fg-3">
+                          Marcada por você
+                        </span>
+                      ) : null}
+                    </>
+                  }
+                  onEdit={() => setTypeOpen(true)}
+                />
+              ) : null}
               {nonBusiness ? (
                 <Fact label="Dia não útil" stacked>
                   {nonBusinessDetail(nonBusiness, item.occurredOn, today)}
@@ -542,6 +571,21 @@ export function TransactionDetailSheet({
           tags={tags}
           accounts={accounts}
           today={today}
+        />
+        <ExpenseTypeSheet
+          entry={
+            expenseType
+              ? {
+                  transactionId: item.id,
+                  description: item.description,
+                  type: expenseType,
+                  source: item.expenseTypeSource,
+                  recurring: item.recurring,
+                }
+              : null
+          }
+          open={typeOpen && open}
+          onOpenChange={setTypeOpen}
         />
       </SheetContent>
     </Sheet>
