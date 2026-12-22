@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
 import { isMoodCheckInTime } from "../src/lib/mood/levels";
 import { MOOD_MONEY_FOOTNOTE } from "../src/lib/mood/money-copy";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE } from "./demo";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Assistente, humor (doc 02 §6.21), behind assistente_pessoal. The demo turns

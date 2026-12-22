@@ -1,5 +1,4 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { expect, test as setup } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   BRUNO_EMAIL,
@@ -12,6 +11,8 @@ import {
   PASSWORD,
   setTips,
 } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { expect, test as setup } from "./test";
 
 // Signs in once and saves the session for the other tests: signing in per
 // test would hit the sign-in rate limit (5 per minute).
@@ -25,6 +26,7 @@ setup("entra com a conta de demonstração", async ({ page }) => {
   // asks for on load) is slow and the sign-in waits behind it: on a busy
   // machine this setup has taken over 20 s.
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await waitUntilHydrated(page);
 
   // The administrator is Ana: Administração asks for a session confirmed with
   // a passkey (doc 01 §11.9). A virtual authenticator (CDP) registers one and
@@ -91,6 +93,7 @@ setup("entra com a conta do Bruno", async ({ browser, baseURL }) => {
   await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await waitUntilHydrated(page);
   await markRecapSeen(page);
   await context.storageState({ path: BRUNO_STATE });
   await context.close();

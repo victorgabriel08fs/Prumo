@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Ajustes › Categorias com subcategorias (doc 02 §6.14, §6.4, §6.5). Runs as

@@ -1,5 +1,5 @@
-import { expect, type Page } from "@playwright/test";
 import { actionSaved } from "./demo";
+import { expect, type Page } from "./test";
 
 // Helpers da Nova transação (doc 02 §6.5) e da preferência de layout (§6.14).
 

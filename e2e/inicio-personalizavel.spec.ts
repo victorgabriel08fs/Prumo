@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { actionSaved, OWNER_STATE } from "./demo";
 import {
@@ -7,6 +6,7 @@ import {
   homeSheet,
   restoreDefaultHome,
 } from "./home";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Início personalizável (doc 02 §6.3), as Ana: the demo turns the

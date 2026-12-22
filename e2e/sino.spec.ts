@@ -1,6 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, type Locator, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // para Ana e Bruno e dá a Ana 5 avisos na lista (dois não lidos, "Condomínio

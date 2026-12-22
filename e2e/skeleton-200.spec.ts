@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { BIG_TEXT } from "./layout";
+import { expect, test } from "./test";
 
 // Skeletons com a altura do conteúdo, a 200% de texto (doc 02 §5.17): o
 // critério é o deslocamento de layout (CLS) medido no navegador, não o pixel.

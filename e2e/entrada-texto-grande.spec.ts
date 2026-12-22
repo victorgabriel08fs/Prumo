@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, test } from "./test";
 
 // Telas de entrada com texto grande (doc 02 §6.1): o texto é em rem e cresce
 // com o ajuste do navegador; nada rola para o lado e o botão segue alcançável.

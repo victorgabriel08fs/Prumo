@@ -1,6 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, type Locator, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Nova transação com o teclado (task 23; doc 02 §5.14, §6.5, §7.4): Tipo e

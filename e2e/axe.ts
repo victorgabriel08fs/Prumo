@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "./test";
 
 // Automatic accessibility check (axe-core) of the page as it is now: WCAG 2.0,
 // 2.1 and 2.2, levels A and AA (doc 02 §11). It complements, never replaces,

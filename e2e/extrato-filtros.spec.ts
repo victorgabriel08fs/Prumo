@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 
 // Filtros do Extrato (doc 02 §5.12, §6.4), as Ana, on the month before the
 // current one: every day of it already happened, so the demo has Reserva,

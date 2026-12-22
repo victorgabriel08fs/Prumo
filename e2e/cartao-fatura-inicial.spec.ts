@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./test";
 
 // Valor inicial da fatura (doc 03 §9.4), as Ana: criar um cartão com "Fatura
 // atual" R$ 250,00 faz o valor aparecer na fatura aberta, como o lançamento

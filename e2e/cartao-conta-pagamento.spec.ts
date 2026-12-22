@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { expect, type Page, test } from "./test";
 
 // Conta que paga a fatura (doc 02 §6.8), as Ana: o cartão da demo vem com a
 // Conta principal; "Pagar fatura" abre nela, e a escolha nova vale na hora.

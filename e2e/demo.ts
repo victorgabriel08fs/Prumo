@@ -1,6 +1,6 @@
-import { expect, type Page } from "@playwright/test";
 import { condominioMonth as monthOf } from "../scripts/demo-dates";
 import { parse } from "../src/lib/finance";
+import { expect, type Page } from "./test";
 
 // Demo credentials created by `npm run demo` (local database only), and the
 // session the setup project saves for the other tests.
@@ -96,6 +96,16 @@ export function condominioMonth(): string {
     timeZone: "America/Sao_Paulo",
   });
   return monthOf(parse(today));
+}
+
+/**
+ * `YYYY-MM` of yesterday in São Paulo, for what a spec saves as "Ontem": on
+ * day 1 it is in last month, and the Extrato lists one month at a time.
+ */
+export function yesterdayMonth(): string {
+  return new Date(Date.now() - 24 * 60 * 60 * 1000)
+    .toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })
+    .slice(0, 7);
 }
 
 /**

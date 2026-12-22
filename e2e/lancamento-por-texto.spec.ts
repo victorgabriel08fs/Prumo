@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { yesterdayMonth } from "./demo";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, type Locator, type Page, test } from "./test";
 
 // Lançamento por texto (task 21; doc 02 §6.5), as Ana: the demo turns
 // lancamento_por_texto on for her only (Bruno's side is in
@@ -77,7 +78,7 @@ test("preenche valor, conta, data e etiqueta, e salva pelo botão de sempre", as
   });
   await expect(sheet).toBeHidden({ timeout: 15_000 });
 
-  await page.goto("/extrato");
+  await page.goto(`/extrato?mes=${yesterdayMonth()}`);
   await expect(
     page.getByRole("button", { name: new RegExp(DESCRIPTION) }).first(),
   ).toBeVisible({ timeout: 30_000 });
@@ -135,7 +136,10 @@ test("a folha com o campo não tem violações, não rola para o lado e o campo 
 const WORD = Date.now()
   .toString(36)
   .replace(/\d/g, (d) => "abcdefghij"[Number(d)] ?? "x");
-const PHRASE = `feira ${WORD}`;
+// The first word must be in no other spec nor in the demo: the key drops tokens
+// with digits, so "feira xyz" matched "Feira {RUN}" (edicao-por-linha.spec.ts)
+// and arrived with a suggestion already.
+const PHRASE = `quermesse ${WORD}`;
 
 test("aprende a categoria corrigida e mostra o selo “sugerida”", async ({
   page,

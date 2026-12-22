@@ -42,17 +42,19 @@ export function WeekJournalCard({
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-8 items-center justify-center rounded-full text-caption font-semibold",
+                "flex size-8 items-center justify-center rounded-full text-caption",
                 has
-                  ? "bg-primary text-on-primary"
-                  : "border border-border-strong text-fg-2",
+                  ? "bg-primary font-semibold text-on-primary"
+                  : future
+                    ? "border border-border text-fg-3"
+                    : "border border-border-strong font-semibold text-fg-2",
               )}
             >
               {letter}
             </span>
           );
           return (
-            <li key={day} className={cn(future && "opacity-40")}>
+            <li key={day}>
               {has ? (
                 <Link
                   href={journalDayHref(day)}

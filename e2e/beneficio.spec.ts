@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   customizeButton,
@@ -6,6 +5,7 @@ import {
   homeSheet,
   restoreDefaultHome,
 } from "./home";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Benefício (doc 02 §6.3, §6.7, §6.8; doc 03 §12): an account for vale-refeição

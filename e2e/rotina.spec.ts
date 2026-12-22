@@ -1,7 +1,7 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE } from "./demo";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, type Route, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Administração › Rotina diária (doc 02 §6.17). Runs as the demo

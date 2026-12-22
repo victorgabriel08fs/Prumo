@@ -76,6 +76,9 @@ export function RangeCompareSheet({
     range?: string;
     form?: string;
   }>({});
+  // Submitting focuses the field with the error, so its message shows even with
+  // the focus there, until the person types again.
+  const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [requestId] = useState(() => uuidv7());
   const view = rangeCompareView({
@@ -92,6 +95,7 @@ export function RangeCompareSheet({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitted(true);
     if (!view.canSave || odometer === null || range === null) {
       setServerErrors({
         odometer: odometer === null ? "Informe o odômetro." : undefined,
@@ -176,6 +180,7 @@ export function RangeCompareSheet({
           value={odometer}
           onValueChange={(value) => {
             setOdometer(value);
+            setSubmitted(false);
             setServerErrors((current) => ({ ...current, odometer: undefined }));
           }}
           suffix="km"
@@ -183,7 +188,7 @@ export function RangeCompareSheet({
           inputMode="numeric"
           hint={view.hint ?? undefined}
           error={odometerError}
-          quietWhileTyping
+          quietWhileTyping={!submitted}
         />
         <DecimalField
           id={`${formId}-range`}
@@ -191,13 +196,14 @@ export function RangeCompareSheet({
           value={range}
           onValueChange={(value) => {
             setRange(value);
+            setSubmitted(false);
             setServerErrors((current) => ({ ...current, range: undefined }));
           }}
           suffix="km"
           digits={0}
           inputMode="numeric"
           error={rangeError}
-          quietWhileTyping
+          quietWhileTyping={!submitted}
         />
         <output
           aria-live="polite"

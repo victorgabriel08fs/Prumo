@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { expect, test } from "./test";
 
 // Assistente tabs: Resumo · Humor · Sono · Hábitos · Metas · Diário (Ana has the flag).
 

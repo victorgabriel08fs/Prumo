@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "./test";
 
 /** Text at 200% (the browser's own setting), as a person with low vision. */
 export const BIG_TEXT = "html { font-size: 200% }";

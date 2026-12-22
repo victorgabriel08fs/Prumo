@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { expect, type Locator, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Lembrete de um hábito (Assistente). The demo gives Ana "Beber água" with a

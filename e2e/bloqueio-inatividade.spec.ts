@@ -1,12 +1,3 @@
-import {
-  type Browser,
-  type BrowserContext,
-  devices,
-  expect,
-  type Locator,
-  type Page,
-  test,
-} from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   BRUNO_EMAIL,
@@ -16,6 +7,16 @@ import {
   LIA_PIN,
   markRecapSeen,
 } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import {
+  type Browser,
+  type BrowserContext,
+  devices,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "./test";
 
 // Bloqueio por inatividade (doc 01 §11.3, doc 02 §6.1). O servidor de e2e roda
 // com IDLE_LOCK_SECONDS=20, então 20 s sem uso bloqueiam quem tem a flag
@@ -50,6 +51,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("Senha", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await waitUntilHydrated(page);
   await markRecapSeen(page);
 }
 
@@ -162,6 +164,7 @@ test("com a sessão vencida, abrir uma URL leva a /desbloquear e a senha volta p
   );
   await unlockWithPassword(page);
   await expect(page).toHaveURL(/\/inicio$/, { timeout: 60_000 });
+  await waitUntilHydrated(page);
   await waitForLock(page);
 
   await page.goto("/extrato?mes=2026-05");

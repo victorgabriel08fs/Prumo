@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "./test";
 
 export type ThemeName = "Claro" | "Escuro";
 
@@ -30,9 +30,10 @@ export async function chooseTheme(page: Page, name: ThemeName) {
     await expect(option).toHaveAttribute("aria-checked", "true", {
       timeout: 2_000,
     });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      DATA_THEME[name],
+      { timeout: 2_000 },
+    );
   }).toPass({ timeout: 30_000 });
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-theme",
-    DATA_THEME[name],
-  );
 }

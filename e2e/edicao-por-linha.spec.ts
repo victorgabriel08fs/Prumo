@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openNewEntry, setEntryLayout } from "./lancamento";
+import { expect, type Locator, type Page, test } from "./test";
 
 // Edição por linha do detalhe do lançamento (doc 02 §6.6): cada linha abre uma
 // mini-folha, salva ao confirmar e, em "Só este", oferece Desfazer. Não há mais
