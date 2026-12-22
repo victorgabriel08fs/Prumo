@@ -21,6 +21,7 @@ const ALL_ON = {
     weekly_summary: true,
     monthly_summary: true,
     unusual_spending: true,
+    reserve_payday: true,
   },
   billsLeadDays: 3,
   showAmounts: true,

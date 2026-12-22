@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { SAVINGS_HREF } from "@/components/planning/savings/model";
 import { ReserveForm } from "@/components/planning/savings/reserve-form";
+import { ReserveReminder } from "@/components/planning/savings/reserve-reminder";
 import { ReserveView } from "@/components/planning/savings/reserve-view";
 import { StackedSkeleton } from "@/components/planning/savings/skeletons";
 import { isBenefitType, toYearMonth } from "@/lib/finance";
@@ -71,6 +72,11 @@ async function Reserve({
               balanceCents: account.balanceCents,
             }))}
           todayIso={ctx.todayIso}
+          reminder={
+            <Suspense fallback={null}>
+              <ReserveReminder userId={user.id} />
+            </Suspense>
+          }
         />
       </>
     );

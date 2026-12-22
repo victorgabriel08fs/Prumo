@@ -560,6 +560,21 @@ export type UnusualSpendingInput = {
   }[];
 };
 
+// Dia de guardar para a reserva ------------------------------------------------
+
+/** Sent the day the salary is due, with the contribution planned. */
+export function reservePaydayMessage(
+  { plannedCents }: { plannedCents: number },
+  { showAmounts }: MessageOptions,
+): ReminderMessage {
+  return {
+    title: "Dia de guardar para a reserva",
+    body: showAmounts
+      ? `Salário caiu hoje? Seu plano é guardar ${formatBRL(plannedCents)}.`
+      : "Toque para ver o seu plano deste mês.",
+  };
+}
+
 /** Other categories named in the body before "e mais N". */
 const UNUSUAL_SPENDING_NAMES = 2;
 

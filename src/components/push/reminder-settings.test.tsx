@@ -53,7 +53,7 @@ const switchOn = (html: string) =>
   /role="switch" aria-checked="true"/.test(html);
 
 describe("ReminderList", () => {
-  it("shows the six notices with the owner's defaults", () => {
+  it("shows the seven notices with the owner's defaults", () => {
     const html = render();
     const expected = {
       daily_summary: false,
@@ -107,6 +107,14 @@ describe("ReminderList", () => {
     expect(switchOn(row(html, "unusual_spending"))).toBe(true);
   });
 
+  it("shows the reserve's reminder, off by default", () => {
+    const html = render();
+    expect(row(html, "reserve_payday")).toContain(
+      "Dia de guardar para a reserva",
+    );
+    expect(switchOn(row(html, "reserve_payday"))).toBe(false);
+  });
+
   it("counts Gasto fora do padrão as a notice on", () => {
     const onlyUnusual = {
       ...DEFAULT_NOTIFICATION_PREFERENCES,
@@ -118,6 +126,7 @@ describe("ReminderList", () => {
         weekly_summary: false,
         monthly_summary: false,
         unusual_spending: true,
+        reserve_payday: false,
       },
     };
     expect(devicesNote(1, onlyUnusual)).not.toBe(
@@ -142,6 +151,7 @@ describe("ReminderList", () => {
         weekly_summary: false,
         monthly_summary: false,
         unusual_spending: false,
+        reserve_payday: false,
       },
     };
     expect(render(hiddenOnly)).toContain("Todos os avisos estão desligados.");
@@ -193,6 +203,7 @@ describe("ReminderList", () => {
         weekly_summary: false,
         monthly_summary: false,
         unusual_spending: false,
+        reserve_payday: false,
       },
     };
     expect(devicesNote(1, allOff)).toBe("Todos os avisos estão desligados.");

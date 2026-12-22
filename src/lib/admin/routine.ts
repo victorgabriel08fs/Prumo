@@ -122,6 +122,11 @@ const SENT_LABELS: [key: string, one: string, many: string][] = [
     "Aviso de gasto fora do padrão enviado",
     "Avisos de gasto fora do padrão enviados",
   ],
+  [
+    "reserve_payday",
+    "Lembrete da reserva enviado",
+    "Lembretes da reserva enviados",
+  ],
 ];
 
 /** What the notices step did, from its numbers; nothing for malformed details. */

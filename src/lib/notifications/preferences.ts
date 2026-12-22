@@ -29,6 +29,8 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     monthly_summary: true,
     // On by default (owner, 14/11/2026): at most once per category a month.
     unusual_spending: true,
+    // Off until the person turns it on beside the reserve (or in Ajustes).
+    reserve_payday: false,
   },
   billsLeadDays: 1,
   showAmounts: false,

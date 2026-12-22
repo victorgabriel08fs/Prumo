@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useAction } from "next-safe-action/hooks";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { formatMoneyShort, monthAbbrev } from "@/components/charts/format";
 import { Money } from "@/components/money/money";
@@ -36,7 +37,6 @@ import {
   sooner,
 } from "./model";
 import { ReserveMeter } from "./reserve-meter";
-import { ReserveReminder } from "./reserve-reminder";
 
 type ReserveViewProps = {
   reserve: ReserveDetail;
@@ -47,6 +47,8 @@ type ReserveViewProps = {
   sources: ContributionSource[];
   /** `YYYY-MM-DD`. */
   todayIso: string;
+  /** "Lembrar no dia do salário", rendered on the server. */
+  reminder?: ReactNode;
 };
 
 /** The reserve with a goal behind it: coverage, next step, contributions. */
@@ -56,6 +58,7 @@ export function ReserveView({
   savingCents,
   sources,
   todayIso,
+  reminder,
 }: ReserveViewProps) {
   const { goal, nextStep, projections } = reserve;
   const contribute = useSheetTarget<true>();
@@ -198,7 +201,7 @@ export function ReserveView({
             )}
           </p>
           <Button onClick={() => contribute.show(true)}>Guardar agora</Button>
-          <ReserveReminder />
+          {reminder}
         </Card>
       </div>
 

@@ -9,9 +9,11 @@ import {
   restoreExpenseType,
   setExpenseType,
 } from "@/server/domain/expense-type";
+import { setReserveReminder } from "@/server/domain/preferences";
 import { clearReserve, saveReserve } from "@/server/domain/reserve";
 import { applySavingLimit, undoSavingLimit } from "@/server/domain/savings";
-import { authAction } from "@/server/safe-action";
+import { authAction, flaggedAction } from "@/server/safe-action";
+import { NOTIFICATIONS_OFF } from "./notifications-flag";
 import { amountCents, idSchema, yearMonth } from "./schemas";
 
 const expenseType = z.enum(EXPENSE_TYPES).nullable();
@@ -154,3 +156,17 @@ export const clearReserveAction = authAction.action(
     refresh();
   },
 );
+
+/**
+ * "Lembrar no dia do salário", beside the reserve. The notices only go out
+ * with notificacoes_push, so the switch needs it too.
+ */
+export const setReserveReminderAction = flaggedAction(
+  "notificacoes_push",
+  NOTIFICATIONS_OFF,
+)
+  .inputSchema(z.object({ enabled: z.boolean() }))
+  .action(async ({ parsedInput: { enabled }, ctx: { user } }) => {
+    await setReserveReminder(user.id, enabled);
+    refresh();
+  });

@@ -169,6 +169,7 @@ export const REMINDER_NOTIFICATION_TYPES = [
   "weekly_summary",
   "monthly_summary",
   "unusual_spending",
+  "reserve_payday",
 ] as const;
 export type ReminderNotificationType =
   (typeof REMINDER_NOTIFICATION_TYPES)[number];

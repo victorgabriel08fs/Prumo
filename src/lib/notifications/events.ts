@@ -12,6 +12,7 @@ export const REMINDER_EVENTS = [
   "weekly_summary",
   "monthly_summary",
   "unusual_spending",
+  "reserve_payday",
 ] as const;
 
 export type ReminderEvent = (typeof REMINDER_EVENTS)[number];

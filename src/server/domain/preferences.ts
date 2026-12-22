@@ -218,6 +218,24 @@ export async function getNotificationPreferences(
   return resolveNotificationPreferences(row?.notificationPrefs ?? null);
 }
 
+/**
+ * The switch beside the reserve: only "Dia de guardar para a reserva"
+ * changes, the other choices stay.
+ */
+export async function setReserveReminder(
+  userId: string,
+  on: boolean,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const current = await getNotificationPreferences(userId, tx);
+    await setNotificationPreferences(
+      userId,
+      { ...current, events: { ...current.events, reserve_payday: on } },
+      tx,
+    );
+  });
+}
+
 /** Saves the whole choice of notices on the account. */
 export async function setNotificationPreferences(
   userId: string,

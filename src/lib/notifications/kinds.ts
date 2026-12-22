@@ -305,6 +305,7 @@ export const NOTICE_KINDS: Partial<Record<NotificationType, NoticeKind>> = {
     "gasto-fora-do-padrao",
     "Ver gastos",
   ),
+  reserve_payday: reminderKind("piggy-bank", "cat-3", "reserva", "Ver reserva"),
   assistant_weekly_review: assistantKind(
     "compass",
     "cat-4",
