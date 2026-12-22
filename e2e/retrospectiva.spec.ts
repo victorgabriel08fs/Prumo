@@ -1,4 +1,3 @@
-import { devices, expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   BRUNO_STATE,
@@ -8,6 +7,8 @@ import {
   RAFA_PASSWORD,
 } from "./demo";
 import { expectNoHorizontalScroll } from "./layout";
+import { waitUntilHydrated } from "./ready";
+import { devices, expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Retrospectiva do mês (doc 02 §6.12): a sequência em tela cheia que conta o
@@ -691,6 +692,7 @@ test.describe("Rafa, sem autorização", () => {
       await page.getByLabel("Senha", { exact: true }).fill(RAFA_PASSWORD);
       await page.getByRole("button", { name: "Entrar com senha" }).click();
       await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+      await waitUntilHydrated(page);
       await openRecap(page);
       await expect(page.locator('[data-slide="intro"]')).toContainText(
         OLD_LEAD,

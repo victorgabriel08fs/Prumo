@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   BIG_TEXT,
@@ -6,6 +5,7 @@ import {
   expectNoHorizontalScroll,
   textUnderSwitches,
 } from "./layout";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Texto grande (doc 02 §3.5, §4.2, §11): a 100% e a 200% (o ajuste do próprio

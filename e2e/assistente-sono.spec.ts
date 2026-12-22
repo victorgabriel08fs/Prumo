@@ -1,7 +1,8 @@
-import { devices, expect, type Page, test } from "@playwright/test";
 import { isMoodCheckInTime } from "../src/lib/mood/levels";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE, markRecapSeen, RAFA_EMAIL, RAFA_PASSWORD } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { devices, expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Assistente, aba Sono (doc 02 §6.21), behind assistente_pessoal. The
@@ -318,6 +319,7 @@ test.describe("Rafa, sem autorização", () => {
     await page.getByLabel("Senha", { exact: true }).fill(RAFA_PASSWORD);
     await page.getByRole("button", { name: "Entrar com senha" }).click();
     await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+    await waitUntilHydrated(page);
     await markRecapSeen(page);
 
     await page.goto("/assistente/sono");

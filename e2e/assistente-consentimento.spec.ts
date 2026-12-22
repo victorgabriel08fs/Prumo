@@ -1,14 +1,9 @@
 import { readFile } from "node:fs/promises";
-import {
-  type BrowserContext,
-  devices,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE, markRecapSeen, RAFA_EMAIL, RAFA_PASSWORD } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { type BrowserContext, devices, expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Autorização do Assistente (LGPD art. 11, I; doc 02 §6.14 e §6.20). Rafa tem
@@ -43,6 +38,7 @@ test.beforeAll(async ({ browser }) => {
   await rafa.getByLabel("Senha", { exact: true }).fill(RAFA_PASSWORD);
   await rafa.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(rafa).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await waitUntilHydrated(rafa);
   await markRecapSeen(rafa);
 });
 

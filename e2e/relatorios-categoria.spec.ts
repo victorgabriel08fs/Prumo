@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Relatórios › Categorias › detalhe da categoria (doc 02 §6.12, doc 03 §12).

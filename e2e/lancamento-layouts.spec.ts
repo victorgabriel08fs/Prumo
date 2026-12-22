@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { yesterdayMonth } from "./demo";
 import { openNewEntry, setEntryLayout } from "./lancamento";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Os dois layouts da Nova transação (doc 02 §6.5, §6.14): "Tudo numa tela"
@@ -100,6 +101,15 @@ test("Tudo numa tela: lança com Adicionar outra e fecha ao salvar sem ele", asy
   await expect(page.getByText("Despesa de R$ 7,00 salva")).toBeVisible({
     timeout: 15_000,
   });
+  // The toast sits above Salvar and the toggle, never over them.
+  await expect
+    .poll(async () => {
+      const toast = await page.locator("[data-sonner-toast]").boundingBox();
+      const button = await toggle.boundingBox();
+      if (!toast || !button) return Number.NaN;
+      return button.y - (toast.y + toast.height);
+    })
+    .toBeGreaterThanOrEqual(0);
   // Stays open, cleared, back on the keypad.
   await expect(sheet).toBeVisible();
   await expect(sheet.getByPlaceholder("Descrição (opcional)")).toHaveValue("");
@@ -171,7 +181,7 @@ test("Duas etapas: valor, Continuar, detalhes, salvar; e voltar pelo resumo", as
   await expect(details).toBeHidden({ timeout: 15_000 });
 
   // The new entry is in the Extrato; and back to one screen.
-  await page.goto("/extrato");
+  await page.goto(`/extrato?mes=${yesterdayMonth()}`);
   await expect(
     page.getByRole("button", { name: new RegExp(`Jantar ${RUN}`) }).first(),
   ).toBeVisible({ timeout: 30_000 });
@@ -205,6 +215,51 @@ test("Duas etapas: Adicionar outra volta ao passo 1 e o erro de valor fica no pa
   await expect(sheet).toBeVisible();
   await expect(keypad).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Continuar" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+});
+
+// An answer that arrived after the field lost the focus (the tap on Salvar) used
+// to tell the sheet that a list was open, and Esc stopped closing it.
+test("Duas etapas: sugestões que chegam depois do toque em Salvar não prendem o Esc", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await setEntryLayout(page, "steps");
+  const sheet = await openNewEntry(page);
+  // "Outra" was saved by the test above, so there is something to suggest.
+  let release = () => {};
+  const tapped = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/inicio*", async (route) => {
+    const body = route.request().postData() ?? "";
+    if (!body.includes('"q":"Outra')) return route.continue();
+    const response = await route.fetch();
+    await tapped;
+    await route.fulfill({ response });
+  });
+  const toggle = sheet.getByRole("button", {
+    name: "Adicionar outra em seguida",
+  });
+  if ((await toggle.getAttribute("aria-pressed")) !== "true") {
+    await toggle.click();
+  }
+  await sheet
+    .getByRole("group", { name: "Teclado numérico" })
+    .getByRole("button", { name: "6", exact: true })
+    .click();
+  await sheet.getByRole("button", { name: "Continuar" }).click();
+  const details = page.getByRole("dialog", { name: "Detalhes" });
+  const search = page.waitForRequest((request) =>
+    (request.postData() ?? "").includes('"q":"Outra'),
+  );
+  await details.getByPlaceholder("Descrição (opcional)").fill("Outra");
+  await search;
+  await details.getByRole("button", { name: "Salvar despesa" }).click();
+  release();
+  // The save goes out after the answer: actions run one at a time.
+  await expect(sheet).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 });

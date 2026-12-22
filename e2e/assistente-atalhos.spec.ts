@@ -1,12 +1,7 @@
-import {
-  type BrowserContext,
-  devices,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE, markRecapSeen, RAFA_EMAIL, RAFA_PASSWORD } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { type BrowserContext, devices, expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Acessos rápidos ao Assistente no celular: a aba no lugar de Planejar e o
@@ -231,6 +226,7 @@ test.describe("Rafa, com a flag e sem autorização", () => {
     await rafa.getByLabel("Senha", { exact: true }).fill(RAFA_PASSWORD);
     await rafa.getByRole("button", { name: "Entrar com senha" }).click();
     await expect(rafa).toHaveURL(/\/inicio/, { timeout: 60_000 });
+    await waitUntilHydrated(rafa);
     await markRecapSeen(rafa);
   });
 

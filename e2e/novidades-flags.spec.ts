@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { BRUNO_STATE } from "./demo";
+import { expect, test } from "./test";
 
 // Novidades follow the person's feature flags (doc 01 §11.10). The demo turns
 // importar_extrato off for Bruno only, and notificacoes_push, lancamento_por_texto and

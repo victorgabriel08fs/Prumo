@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { DANI_EMAIL, DANI_PASSWORD } from "./demo";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Termos de uso e política de privacidade (doc 02 §6.20): páginas públicas e

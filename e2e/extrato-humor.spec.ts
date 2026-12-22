@@ -1,5 +1,6 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
 import { BRUNO_STATE, markRecapSeen, RAFA_EMAIL, RAFA_PASSWORD } from "./demo";
+import { waitUntilHydrated } from "./ready";
+import { type Browser, expect, type Page, test } from "./test";
 
 // Humor do dia no cabeçalho do Extrato (Assistente, atrás de
 // assistente_pessoal e da autorização). Ana (flag e autorização) vê o ícone,
@@ -82,6 +83,7 @@ test.describe("Rafa, com a flag e sem autorização", () => {
     await page.getByLabel("Senha", { exact: true }).fill(RAFA_PASSWORD);
     await page.getByRole("button", { name: "Entrar com senha" }).click();
     await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+    await waitUntilHydrated(page);
     await markRecapSeen(page);
     return { context, page };
   }

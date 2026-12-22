@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Gráficos nos resumos (doc 02 §9.1, §6.4, §6.7, §6.8, §6.12), as Ana: a

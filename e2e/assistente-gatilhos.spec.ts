@@ -1,4 +1,3 @@
-import { devices, expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import {
   actionSaved,
@@ -8,6 +7,8 @@ import {
   TEO_PASSWORD,
 } from "./demo";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
+import { waitUntilHydrated } from "./ready";
+import { devices, expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Assistente, Quando você gasta (/assistente/gatilhos), behind
@@ -291,6 +292,7 @@ test.describe("Teo, com a autorização de um texto anterior", () => {
     await page.getByLabel("Senha", { exact: true }).fill(TEO_PASSWORD);
     await page.getByRole("button", { name: "Entrar com senha" }).click();
     await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+    await waitUntilHydrated(page);
     await markRecapSeen(page);
 
     await page.goto(PATH);

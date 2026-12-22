@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { expect, type Page, test } from "./test";
 import { chooseTheme } from "./theme";
 
 // Aporte de meta sem conta vinculada saindo de uma conta (doc 02 §6.10): a

@@ -68,12 +68,17 @@ export function DescriptionField({
   const byId = new Map(categories.map((category) => [category.id, category]));
   const canSuggest = kind !== "transfer";
 
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
+  /** Forgets a search on its way, so its answer cannot open the list. */
+  function dropSearch() {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    request.current += 1;
+  }
+
+  // Gone with a search on its way (saved right after typing): a late answer
+  // would tell the sheet that a list is open, and Esc would stop closing it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on unmount; dropSearch touches refs alone
+  useEffect(() => dropSearch, []);
 
   function setListOpen(next: boolean) {
     setOpen(next);
@@ -134,6 +139,7 @@ export function DescriptionField({
       const chosen = open && active >= 0 ? suggestions[active] : undefined;
       if (chosen) pick(chosen);
       else {
+        dropSearch();
         setListOpen(false);
         onSubmit();
       }
@@ -168,7 +174,10 @@ export function DescriptionField({
           value={value}
           onChange={(event) => handleChange(event.target.value)}
           onKeyDown={onKeyDown}
-          onBlur={() => setListOpen(false)}
+          onBlur={() => {
+            dropSearch();
+            setListOpen(false);
+          }}
           placeholder="Descrição (opcional)"
           maxLength={120}
           autoComplete="off"

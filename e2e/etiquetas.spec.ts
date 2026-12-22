@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_STATE } from "./demo";
 import { expectNoHorizontalScroll } from "./layout";
+import { expect, type Page, test } from "./test";
 
 // Etiquetas (task 18; doc 02 §5.12, §6.4–6.6, §6.12, §6.14), as Ana: Ajustes
 // › Etiquetas, tags on a new entry (one created on the spot), the Extrato
