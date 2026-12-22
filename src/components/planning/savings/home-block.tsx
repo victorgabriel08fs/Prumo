@@ -42,8 +42,6 @@ export function SavingsBlock({
         </div>
         {reserve ? (
           <ReserveMeter
-            savedCents={reserve.goal.currentCents}
-            targetCents={reserve.goal.targetCents}
             months={reserve.goal.reserveMonths}
             monthsCovered={reserve.monthsCovered}
           />

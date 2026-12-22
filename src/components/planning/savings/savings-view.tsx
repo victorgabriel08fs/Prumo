@@ -116,8 +116,6 @@ function ReserveSummary({ reserve }: { reserve: ReserveDetail | null }) {
         </div>
       ) : null}
       <ReserveMeter
-        savedCents={reserve.goal.currentCents}
-        targetCents={reserve.goal.targetCents}
         months={reserve.goal.reserveMonths}
         monthsCovered={reserve.monthsCovered}
       />

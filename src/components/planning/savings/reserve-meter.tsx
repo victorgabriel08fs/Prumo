@@ -3,27 +3,23 @@ import { cn } from "@/lib/utils";
 import { coveredNumber, monthsLabel } from "./model";
 
 /**
- * The reserve as one bar with a piece per month to cover: what is saved fills
- * them in order. The bar is decoration; the text above says the same.
+ * The reserve as one bar with a piece per month to cover: the months covered
+ * fill them in order. The bar is decoration; the text above says the same.
  */
 export function ReserveMeter({
-  savedCents,
-  targetCents,
   months,
   monthsCovered,
   label = "Reserva",
   className,
 }: {
-  savedCents: number;
-  targetCents: number;
   months: number;
   monthsCovered: number;
   /** Null hides the line above the bar. */
   label?: string | null;
   className?: string;
 }) {
-  const filled =
-    targetCents > 0 ? Math.min(1, savedCents / targetCents) * months : 0;
+  // By today's cost, like the text: the target may be from an older one.
+  const filled = Math.min(months, monthsCovered);
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label ? (

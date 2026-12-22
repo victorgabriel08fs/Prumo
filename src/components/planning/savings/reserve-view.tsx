@@ -124,8 +124,6 @@ export function ReserveView({
             </p>
           )}
           <ReserveMeter
-            savedCents={goal.currentCents}
-            targetCents={goal.targetCents}
             months={goal.reserveMonths}
             monthsCovered={reserve.monthsCovered}
             label={null}

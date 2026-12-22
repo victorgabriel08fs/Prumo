@@ -24,6 +24,7 @@ import {
 } from "./model";
 import { OpportunityView } from "./opportunity-view";
 import { ReserveForm } from "./reserve-form";
+import { ReserveMeter } from "./reserve-meter";
 import { ReserveView } from "./reserve-view";
 import { SavingsView } from "./savings-view";
 
@@ -390,5 +391,15 @@ describe("charts", () => {
       );
     expect(chart()).not.toContain("data-reference");
     expect(chart(5)).toContain("top:50%");
+  });
+});
+
+describe("ReserveMeter", () => {
+  it("fills the bar with the months of the text, not with the target", () => {
+    const html = renderToStaticMarkup(
+      <ReserveMeter months={6} monthsCovered={3.5} />,
+    );
+    const widths = [...html.matchAll(/width:(\d+)%/g)].map((m) => Number(m[1]));
+    expect(widths).toEqual([100, 100, 100, 50, 0, 0]);
   });
 });
