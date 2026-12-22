@@ -861,7 +861,10 @@ test("mostra Assinaturas do mês pela folha, com o caminho do Extrato, e esconde
     const rows = block.getByRole("listitem");
     expect(await rows.count()).toBeGreaterThan(0);
     expect(await rows.count()).toBeLessThanOrEqual(5);
-    await expect(rows.first().getByText(/próximo débito/)).toBeVisible();
+    // The row also has the spoken copies ("..., próximo débito em ...").
+    await expect(
+      rows.first().locator("p", { hasText: /· próximo débito/ }),
+    ).toBeVisible();
     // Each row opens the statement narrowed to the pending expenses of its account.
     await expect(rows.first().getByRole("link").first()).toHaveAttribute(
       "href",
