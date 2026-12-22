@@ -22,8 +22,21 @@ type PaymentDateSheetProps = {
   /** Today, `YYYY-MM-DD`, from the server. */
   today: string;
   choices: PaymentDateChoices;
-  /** The day the payment happened (never after today). */
-  onConfirm: (paidOn: string) => void;
+  /** Paying several entries at once: only the texts change. */
+  batch?: PaymentBatch;
+  /**
+   * The day the payment happened (never after today); null, only in a batch,
+   * stands for each entry's own day.
+   */
+  onConfirm: (paidOn: string | null) => void;
+};
+
+export type PaymentBatch = {
+  count: number;
+  /** Some entry is dated after today. */
+  hasFuture: boolean;
+  /** Some entry keeps its date whatever is chosen (card, installment…). */
+  hasLocked: boolean;
 };
 
 /**
@@ -36,6 +49,7 @@ export function PaymentDateSheet({
   occurredOn,
   today,
   choices,
+  batch,
   onConfirm,
 }: PaymentDateSheetProps) {
   const id = useId();
@@ -45,10 +59,23 @@ export function PaymentDateSheet({
   const suggestedRef = useRef<HTMLInputElement>(null);
 
   const labels: Record<PaymentChoice, string> = {
-    record: `Dia do registro · ${shortDateLabel(occurredOn)}`,
+    record: batch
+      ? "Dia do registro de cada um"
+      : `Dia do registro · ${shortDateLabel(occurredOn)}`,
     today: `Hoje · ${shortDateLabel(today)}`,
     other: "Outra data",
   };
+
+  const description = batch
+    ? [
+        `A data vale para os ${batch.count} lançamentos selecionados.`,
+        batch.hasLocked
+          ? "Cartão, parcelas e pagamentos de fatura mantêm a data do registro."
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : `Esta conta estava marcada para ${shortDateLabel(occurredOn)}.`;
 
   function confirm() {
     if (choice === "other" && !other) {
@@ -59,6 +86,10 @@ export function PaymentDateSheet({
       setError("Escolha uma data até hoje.");
       return;
     }
+    if (batch && choice === "record") {
+      onConfirm(null);
+      return;
+    }
     onConfirm(resolvePaymentDate(choice, { occurredOn, today, other }));
   }
 
@@ -66,7 +97,7 @@ export function PaymentDateSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         title="Quando foi o pagamento?"
-        description={`Esta conta estava marcada para ${shortDateLabel(occurredOn)}.`}
+        description={description}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           suggestedRef.current?.focus();
@@ -115,6 +146,11 @@ export function PaymentDateSheet({
               ) : null}
             </label>
           ))}
+          {batch?.hasFuture && choice === "record" ? (
+            <p className="px-1 text-callout text-fg-2">
+              Os que têm data no futuro ficam com a data de hoje.
+            </p>
+          ) : null}
           {choice === "other" ? (
             <div className="flex flex-col gap-2 pt-1">
               <Label htmlFor={`${id}-date`}>Data do pagamento</Label>

@@ -48,6 +48,8 @@ type TransactionRowProps = {
   txn: TransactionRowData;
   /** Detail URL; the whole row becomes the link. */
   href?: string;
+  /** Takes the place of the category icon (the mark of a selected row). */
+  leading?: ReactNode;
   /** Extra control at the far right (e.g. a tonal sm "Pagar" button). */
   trailing?: ReactNode;
   /** Today's date (`YYYY-MM-DD`) for due labels; defaults to today in São Paulo. */
@@ -75,6 +77,7 @@ const KIND_LABEL: Record<TransactionRowData["kind"], string> = {
 export function TransactionRow({
   txn,
   href,
+  leading,
   trailing,
   today,
   className,
@@ -129,7 +132,9 @@ export function TransactionRow({
       )}
     >
       <div className="flex min-w-0 flex-[1_1_9rem] items-center gap-3">
-        <CategoryIcon icon={icon} color={color} size="md" dashed={pending} />
+        {leading ?? (
+          <CategoryIcon icon={icon} color={color} size="md" dashed={pending} />
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className={cn("text-headline text-fg", CLAMP_TITLE)}>
             {href ? (
