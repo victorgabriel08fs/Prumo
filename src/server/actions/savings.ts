@@ -3,14 +3,16 @@
 // Tipo de gasto and Economizar (doc 03 §16, doc 01 §7.2).
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { EXPENSE_TYPES } from "@/server/db/schema";
+import { EXPENSE_TYPES, RESERVE_MONTHS } from "@/server/db/schema";
 import { getUserContext } from "@/server/domain/context";
 import {
   restoreExpenseType,
   setExpenseType,
 } from "@/server/domain/expense-type";
+import { clearReserve, saveReserve } from "@/server/domain/reserve";
+import { applySavingLimit, undoSavingLimit } from "@/server/domain/savings";
 import { authAction } from "@/server/safe-action";
-import { idSchema } from "./schemas";
+import { amountCents, idSchema, yearMonth } from "./schemas";
 
 const expenseType = z.enum(EXPENSE_TYPES).nullable();
 
@@ -63,3 +65,92 @@ export const restoreExpenseTypeAction = authAction
     await restoreExpenseType(await getUserContext(user.id), parsedInput);
     refresh();
   });
+
+// Economizar ------------------------------------------------------------------
+
+/** An amount that may be 0. */
+const cents = z
+  .number({ error: "Informe um valor." })
+  .int({ error: "Valor inválido." })
+  .min(0, { error: "Valor inválido." })
+  .max(99_999_999_999, { error: "Valor alto demais." });
+
+/** "Aplicar em {mês}": the server recalculates everything but the limit. */
+export const applySavingLimitAction = authAction
+  .inputSchema(z.object({ categoryId: idSchema, limitCents: amountCents }))
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    const result = await applySavingLimit(
+      await getUserContext(user.id),
+      parsedInput,
+    );
+    refresh();
+    return result;
+  });
+
+/** "Desfazer" of applySavingLimitAction, with the `undo` it returned. */
+export const undoSavingLimitAction = authAction
+  .inputSchema(
+    z.object({
+      categoryId: idSchema,
+      month: yearMonth,
+      before: z.object({
+        budgetCents: amountCents.nullable(),
+        monthlyPlanCents: cents.nullable(),
+        commitment: z
+          .object({
+            month: yearMonth,
+            baselineCents: cents,
+            limitCents: amountCents,
+            budgetCents: amountCents,
+            goalId: idSchema.nullable(),
+            savingCents: cents,
+          })
+          .nullable(),
+      }),
+      after: z.object({
+        budgetCents: amountCents,
+        limitCents: amountCents,
+        goalId: idSchema.nullable(),
+        monthlyPlanCents: cents.nullable(),
+      }),
+    }),
+  )
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    await undoSavingLimit(await getUserContext(user.id), parsedInput);
+    refresh();
+  });
+
+const reserveBase = z.object({
+  months: z.literal(RESERVE_MONTHS, { error: "Escolha 1, 3 ou 6 meses." }),
+  monthlyPlanCents: cents,
+  monthlyCostCents: amountCents.optional(),
+});
+
+/** Creates the reserve, marks a goal as it or adjusts it. */
+export const saveReserveAction = authAction
+  .inputSchema(
+    z.union([
+      reserveBase.extend({ goalId: idSchema }),
+      reserveBase.extend({
+        goalId: z.null(),
+        accountId: idSchema.nullable(),
+        savedCents: cents,
+      }),
+    ]),
+  )
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    const result = await saveReserve(
+      await getUserContext(user.id),
+      parsedInput,
+    );
+    refresh();
+    return result;
+  });
+
+/** "Deixar de usar como reserva". */
+export const clearReserveAction = authAction.action(
+  async ({ ctx: { user } }) => {
+    await clearReserve(await getUserContext(user.id));
+    refresh();
+  },
+);

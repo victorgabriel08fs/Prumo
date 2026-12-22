@@ -12,7 +12,6 @@ import {
   daysBetween,
   findUnusualSpending,
   iso,
-  isSpendableAccount,
   type Period,
   parse,
   periodContaining,
@@ -34,7 +33,6 @@ import {
 import {
   closedPeriod,
   INCOME_HORIZON_DAYS,
-  pickNextIncome,
   previousWeek,
 } from "@/lib/notifications/schedule";
 import { db } from "@/server/db/client";
@@ -62,8 +60,9 @@ import {
   type UpcomingItem,
   withNonBusinessDue,
 } from "./dashboard";
+import { nextIncome } from "./next-income";
 import { categoryBreakdown } from "./reports";
-import { accountsOf, pendingUntil, spendableAccountsOf } from "./request-reads";
+import { spendableAccountsOf } from "./request-reads";
 import { periodTotals } from "./transactions";
 
 export type ReminderRecipient = {
@@ -170,29 +169,15 @@ export async function loadBillCandidates(
 }
 
 /**
- * Próxima receita: the soonest pending income in an account of the Saldo
- * from tomorrow up to `horizonDays`, and how much can be spent per day
- * until then (the forecast up to the day before it, over the days from
- * today to that day).
+ * Próxima receita: the next income (`nextIncome`) and how much can be spent
+ * per day until then (the forecast up to the day before it, over the days
+ * from today to that day).
  */
 export async function loadIncomeCountdown(
   ctx: UserContext,
   horizonDays: number = INCOME_HORIZON_DAYS,
 ): Promise<IncomeCountdownInput | null> {
-  const [accounts, pending] = await Promise.all([
-    accountsOf(ctx),
-    pendingUntil(ctx, iso(addDays(ctx.today, horizonDays))),
-  ]);
-  const liquidIds = new Set(
-    accounts.filter(isSpendableAccount).map((account) => account.id),
-  );
-  const next = pickNextIncome(
-    pending.filter(
-      (entry) => entry.kind === "income" && liquidIds.has(entry.accountId),
-    ),
-    ctx.todayIso,
-    horizonDays,
-  );
+  const next = await nextIncome(ctx, horizonDays);
   if (!next) return null;
   const date = parse(next.occurredOn);
   const [{ forecast }, budgets] = await Promise.all([

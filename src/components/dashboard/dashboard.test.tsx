@@ -405,6 +405,7 @@ describe("GoalsCard", () => {
       requiredMonthlyCents: null,
       slackMonths: null,
     },
+    reserveMonths: null,
     ...overrides,
   });
 
