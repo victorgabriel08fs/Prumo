@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarCheck } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Money } from "@/components/money/money";
 import {
@@ -28,9 +28,25 @@ type ItemState = "open" | "creating" | "dismissing" | "created" | "dismissed";
  * expenses that came every month, each to schedule or to dismiss. Nothing is
  * scheduled without a tap, and both choices can be undone from the toast.
  */
-export function MonthlySuggestions({ items }: { items: Suggestion[] }) {
+export function MonthlySuggestions({
+  items,
+  onEmptied,
+}: {
+  items: Suggestion[];
+  /** The last one was dismissed and the section goes away with the focus. */
+  onEmptied?: () => void;
+}) {
   const [states, setStates] = useState<Record<string, ItemState>>({});
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // "Desfazer" of the toast: the focus goes to the section once it is back.
+  const [restored, setRestored] = useState(0);
+  useEffect(() => {
+    if (restored === 0) return;
+    // Twice: when the focus leaves the toast, sonner sends it back to where it
+    // was before (only the first time).
+    headingRef.current?.focus();
+    headingRef.current?.focus();
+  }, [restored]);
   const set = (id: string, state: ItemState) =>
     setStates((current) => ({ ...current, [id]: state }));
 
@@ -64,7 +80,9 @@ export function MonthlySuggestions({ items }: { items: Suggestion[] }) {
       const undone = await attempt(() =>
         undoSuggestedRecurrenceAction({ recurrenceId }),
       );
-      if (undone) set(transactionId, "open");
+      if (!undone) return;
+      set(transactionId, "open");
+      setRestored((count) => count + 1);
     });
   }
 
@@ -77,13 +95,21 @@ export function MonthlySuggestions({ items }: { items: Suggestion[] }) {
       set(transactionId, "open");
       return;
     }
-    headingRef.current?.focus();
+    const last = items.every(
+      (item) =>
+        item.transactionId === transactionId ||
+        states[item.transactionId] === "dismissed",
+    );
+    if (last) onEmptied?.();
+    else headingRef.current?.focus();
     set(transactionId, "dismissed");
     toastWithUndo("Não vamos sugerir de novo", async () => {
       const undone = await attempt(() =>
         dismissSuggestionAction({ transactionId, dismissed: false }),
       );
-      if (undone) set(transactionId, "open");
+      if (!undone) return;
+      set(transactionId, "open");
+      setRestored((count) => count + 1);
     });
   }
 

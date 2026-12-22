@@ -2,6 +2,7 @@
 
 import { CircleCheck } from "lucide-react";
 import Link from "next/link";
+import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { entriesLabel, importPeriodLabel, revertedLabel } from "./labels";
@@ -18,6 +19,8 @@ type SummaryStepProps = {
   reverted?: number;
   onUndo: () => void;
   onAnother: () => void;
+  /** The title, for the focus when what was below it goes away. */
+  titleRef?: Ref<HTMLHeadingElement>;
 };
 
 const formatInt = new Intl.NumberFormat("pt-BR");
@@ -36,6 +39,7 @@ export function SummaryStep({
   reverted = 0,
   onUndo,
   onAnother,
+  titleRef,
 }: SummaryStepProps) {
   const period = importPeriodLabel(result.start, result.end);
   const href = `/extrato?conta=${accountId}${result.month ? `&mes=${result.month}` : ""}`;
@@ -50,7 +54,12 @@ export function SummaryStep({
       >
         <CircleCheck />
       </span>
-      <h2 className="mt-5 text-title-2 text-balance text-fg" aria-live="polite">
+      <h2
+        ref={titleRef}
+        tabIndex={-1}
+        className="mt-5 text-title-2 text-balance text-fg outline-none"
+        aria-live="polite"
+      >
         {undone
           ? "Importação desfeita"
           : count === 0

@@ -518,11 +518,12 @@ describe("confirm", () => {
       amountCents: -100,
       description: "Outra linha",
     };
-    const refused = async (id: string, name = "PIX enviado") => {
+    // Only what is hers comes with the account it is in.
+    const refused = async (id: string, where = "“PIX enviado”, em Itaú,") => {
       await expect(
         confirm(account.savings, [extra, { ...row, transferWith: id }]),
       ).rejects.toThrow(
-        `“${name}” mudou depois da revisão. Leia o arquivo de novo.`,
+        `${where} mudou depois da revisão. Leia o arquivo de novo.`,
       );
       expect(await rowsOf(account.savings)).toEqual([]);
     };
@@ -551,11 +552,11 @@ describe("confirm", () => {
       occurredOn: "2026-12-12",
     });
     // The message never names what is not hers.
-    await refused(theirs.ids[0] as string, "PIX");
-    await refused(crypto.randomUUID(), "PIX");
+    await refused(theirs.ids[0] as string, "“PIX”");
+    await refused(crypto.randomUUID(), "“PIX”");
     const same = await spend(account.savings, "2026-12-12", -700, "Aqui");
     await m.db.delete(m.s.transactions).where(eq(m.s.transactions.id, same));
-    await refused(same, "PIX");
+    await refused(same, "“PIX”");
 
     await expect(
       confirm(account.savings, [

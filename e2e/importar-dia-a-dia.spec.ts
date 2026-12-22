@@ -164,8 +164,15 @@ test("categorias, transferência e sugestão mensal, depois desfaz tudo", async 
   const dismissed = toast(page, "Não vamos sugerir de novo");
   await expect(dismissed).toBeVisible({ timeout: 15_000 });
   await expect(monthly).toHaveCount(0);
+  // The section went away with the focus: it goes to the summary, and back.
+  await expect(
+    page.getByRole("heading", { name: "6 lançamentos importados" }),
+  ).toBeFocused();
   await dismissed.getByRole("button", { name: "Desfazer" }).click();
   await expect(repeat).toBeVisible({ timeout: 15_000 });
+  await expect(
+    monthly.getByRole("heading", { name: "Isso parece mensal" }),
+  ).toBeFocused();
 
   await repeat.click();
   await expect(repeat).toHaveCount(0, { timeout: 15_000 });

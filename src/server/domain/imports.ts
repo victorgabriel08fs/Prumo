@@ -463,8 +463,19 @@ async function lockTransferSides(
         otherAccountType: other.type,
       })
     ) {
+      const [where] = entry
+        ? await tx
+            .select({ name: finAccounts.name })
+            .from(finAccounts)
+            .where(
+              and(
+                eq(finAccounts.id, entry.accountId),
+                eq(finAccounts.userId, ctx.userId),
+              ),
+            )
+        : [];
       throw new DomainError(
-        `“${entry?.description ?? row.description.trim()}” mudou depois da revisão. Leia o arquivo de novo.`,
+        `“${entry?.description ?? row.description.trim()}”${where ? `, em ${where.name},` : ""} mudou depois da revisão. Leia o arquivo de novo.`,
       );
     }
     sides.set(row.externalId, { entry, account: other });

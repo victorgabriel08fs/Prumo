@@ -1,7 +1,7 @@
 "use client";
 
 import { useAction } from "next-safe-action/hooks";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   actionErrorMessage,
   GENERIC_ERROR,
@@ -82,6 +82,7 @@ export function ImportFlow({
   /** The current file went through "Colunas" (kept in the step indicator). */
   const [mapped, setMapped] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const summaryTitle = useRef<HTMLHeadingElement>(null);
   const analyze = useAction(analyzeImportAction);
   const confirm = useAction(confirmImportAction);
   const undo = useAction(undoImportAction);
@@ -279,9 +280,13 @@ export function ImportFlow({
             reverted={step.reverted}
             onUndo={undoImport}
             onAnother={restart}
+            titleRef={summaryTitle}
           />
           {step.undone ? null : (
-            <MonthlySuggestions items={step.result.suggestions} />
+            <MonthlySuggestions
+              items={step.result.suggestions}
+              onEmptied={() => summaryTitle.current?.focus()}
+            />
           )}
           {error ? (
             <p role="alert" className="text-center text-callout text-danger">

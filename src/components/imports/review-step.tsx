@@ -284,7 +284,7 @@ export function ReviewStep({
             para <span className="font-semibold text-fg">{account.name}</span>
           </p>
         </div>
-        <div className="-mx-2 flex gap-1">
+        <div className="-mx-2 flex flex-wrap gap-1">
           {onAdjustColumns ? (
             <Button variant="ghost" size="sm" onClick={onAdjustColumns}>
               Ajustar colunas
@@ -439,7 +439,7 @@ export function ReviewStep({
               >
                 {dayHeaderLabel(group.date, today)}
               </h3>
-              <ul className="overflow-hidden rounded-card bg-surface shadow-card [&>li+li]:border-t [&>li+li]:border-border">
+              <ul className="@container overflow-hidden rounded-card bg-surface shadow-card [&>li+li]:border-t [&>li+li]:border-border">
                 {group.indexes.map((index) => {
                   const row = rows[index];
                   if (!row) return null;
@@ -603,6 +603,9 @@ export const ReviewRowItem = memo(function ReviewRowItem({
       className={cn(
         "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3",
         "md:grid-cols-[1.25rem_minmax(0,1fr)_15rem_7.5rem]",
+        // No room for the amount beside the description (large text): each
+        // part on its own line.
+        "@max-[16rem]:grid-cols-[1.25rem_minmax(0,1fr)] @max-[16rem]:gap-x-[12px] @max-[16rem]:px-[16px]",
         duplicate && "bg-surface-2/40",
       )}
     >
@@ -624,7 +627,7 @@ export const ReviewRowItem = memo(function ReviewRowItem({
       >
         <span
           className={cn(
-            "truncate text-headline",
+            "truncate text-headline @max-[16rem]:whitespace-normal @max-[16rem]:wrap-anywhere",
             duplicate ? "text-fg-2" : "text-fg",
           )}
         >
@@ -634,7 +637,7 @@ export const ReviewRowItem = memo(function ReviewRowItem({
       </label>
       <span
         id={`${id}-amount`}
-        className="col-start-3 row-start-1 justify-self-end md:col-start-4"
+        className="col-start-3 row-start-1 justify-self-end md:col-start-4 @max-[16rem]:col-start-2 @max-[16rem]:row-start-auto @max-[16rem]:justify-self-start"
       >
         <Money
           cents={row.amountCents}
@@ -651,6 +654,7 @@ export const ReviewRowItem = memo(function ReviewRowItem({
           className={cn(
             "col-span-2 col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 md:col-span-3 md:col-start-2 md:row-start-2",
             confirmed ? "row-start-3" : "row-start-2",
+            "@max-[16rem]:col-start-1 @max-[16rem]:row-start-auto",
           )}
         >
           <p className="min-w-0 basis-full text-callout text-fg-2 wrap-anywhere md:flex-1 md:basis-80">
@@ -680,10 +684,11 @@ export const ReviewRowItem = memo(function ReviewRowItem({
         className={cn(
           "col-span-2 col-start-2 md:col-span-1 md:col-start-3 md:row-start-1",
           transfer && !confirmed ? "row-start-3" : "row-start-2",
+          "@max-[16rem]:col-start-1 @max-[16rem]:row-start-auto",
         )}
       >
         {confirmed ? (
-          <Badge tone="transfer" className="shrink wrap-anywhere">
+          <Badge tone="transfer" className="shrink wrap-break-word">
             <ArrowLeftRight aria-hidden="true" />
             {row.amountCents > 0 ? "Transferência de" : "Transferência para"}{" "}
             {transfer.accountName}
