@@ -30,8 +30,8 @@ const UNDERLINE_SPRING = {
 
 /**
  * Report views (doc 02 §6.12) as route tabs that scroll sideways, with an
- * underline under the current one: Visão geral · Categorias · Etiquetas ·
- * Fluxo · Patrimônio · Calendário · Fechamento. Period views keep `?periodo=` and every view keeps
+ * underline under the current one: Visão geral · Categorias · Fixas e
+ * variáveis · Etiquetas · Fluxo · Patrimônio · Calendário · Fechamento. Period views keep `?periodo=` and every view keeps
  * `?mes=`. Reads the URL, so render it inside <Suspense> with
  * <ReportTabsFallback /> (same tabs, links without the query).
  */

@@ -47,3 +47,21 @@ describe("rest colors of the chart columns", () => {
     }
   }
 });
+
+// Fixas e variáveis: azul, água and laranja (contrast measured; água is the
+// one below 3:1 on the light card, relieved by written values and a table).
+describe("colors of the expense types", () => {
+  for (const [theme, scope] of [
+    ["light", ":root"],
+    ["dark", '[data-theme="dark"]'],
+  ] as const) {
+    for (const name of ["chart-1", "chart-3", "chart-2"]) {
+      const floor = theme === "light" && name === "chart-3" ? 2.8 : 3;
+      it(`${name} has at least ${floor}:1 against --surface in the ${theme} theme`, () => {
+        expect(
+          contrast(token(scope, name), token(scope, "surface")),
+        ).toBeGreaterThanOrEqual(floor);
+      });
+    }
+  }
+});
