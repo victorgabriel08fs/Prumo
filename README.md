@@ -198,6 +198,7 @@ Funcionalidades podem ser ligadas e desligadas sem deploy, para todo mundo ou s�
 - **Produção:** push na `main`. **Preview:** cada pull request, com URL e branch do banco próprios.
 - O build da Vercel roda `npm run build:vercel` (`drizzle-kit migrate && next build`): as migrações são aplicadas no banco do ambiente antes do build. Escreva migrações compatíveis com a versão anterior do código (expandir agora, remover colunas num deploy seguinte), para que o Instant Rollback da Vercel continue seguro.
 - As funções rodam em `gru1` (São Paulo), perto do banco (`aws-sa-east-1`). A rota do cron tem até 300 s de execução.
+- Se a integração da Neon não criar um branch por preview, o preview migra o **banco de produção**. Confira em **Storage → Neon** se os branches de preview estão ligados: sem eles, trocar uma migração já enviada num pull request quebra o deploy seguinte.
 - O banco de cada preview é uma cópia do banco de produção. Mantenha a **Deployment Protection** da Vercel ligada (é o padrão) para que só você abra os previews. As passkeys de produção não funcionam na URL de preview, porque o domínio é outro.
 - O CI do GitHub ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda lint, verificação de tipos, testes e build em cada pull request e em cada push na `main`. O build não depende do banco.
 
