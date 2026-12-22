@@ -446,6 +446,8 @@ describe("AccountTransactions", () => {
     notes: null,
     tags: [],
     goalId: null,
+    expenseType: "variable",
+    expenseTypeSource: null,
     ...overrides,
   });
 

@@ -15,6 +15,7 @@ type Domain = {
   context: typeof import("./context");
   reports: typeof import("./reports");
   transactions: typeof import("./transactions");
+  types: typeof import("./expense-type");
 };
 
 type Ctx = import("./context").UserContext;
@@ -71,6 +72,7 @@ beforeAll(async () => {
     context: await import("./context"),
     reports: await import("./reports"),
     transactions: await import("./transactions"),
+    types: await import("./expense-type"),
   };
   ana = await d.context.getUserContext("ana", { now: NOW });
   bruno = await d.context.getUserContext("bruno", { now: NOW });
@@ -269,5 +271,256 @@ describe("without any correction", () => {
     expect(old.money.get("2026-10-10")?.variableCents).toBe(44_550);
     expect(old.money.get("2026-10-10")?.recurringCents).toBe(51_333);
     expect(old.money.has("2026-10-12")).toBe(false);
+  });
+});
+
+/** The entry as the Extrato lists it: its type and who decided it. */
+async function typeOf(ctx: Ctx, id: string) {
+  const item = await d.transactions.getTransaction(ctx, id);
+  if (!item) throw new Error(`lançamento ${id}`);
+  return [item.expenseType, item.expenseTypeSource];
+}
+
+const created = async (...args: Parameters<typeof expense>) => {
+  const { ids } = await expense(...args);
+  const [first] = ids;
+  if (!first) throw new Error("lançamento");
+  return { first, ids };
+};
+
+describe("precedence", () => {
+  it("automatic: installment, fixed in a series, variable otherwise; none for income", async () => {
+    const plan = await created(ana, "Sofá", 30_000, "2026-10-01", {
+      installments: 3,
+    });
+    const series = await created(ana, "Academia", 10_990, "2026-10-01", {
+      recurrence: { freq: "monthly" },
+    });
+    const single = await created(ana, "Cinema", 4_000, "2026-10-01");
+    const income = await d.transactions.createTransaction(ana, {
+      kind: "income",
+      amountCents: 100,
+      accountId: account.ana,
+      categoryId: null,
+      description: "Cinema",
+      occurredOn: "2026-10-01",
+    });
+    expect(await typeOf(ana, plan.first)).toEqual(["installment", null]);
+    expect(await typeOf(ana, series.first)).toEqual(["fixed", null]);
+    expect(await typeOf(ana, single.first)).toEqual(["variable", null]);
+    expect(await typeOf(ana, income.ids[0] ?? "")).toEqual([null, null]);
+  });
+
+  it("installment > entry > name (without a series) > series > structure", async () => {
+    const set = d.types.setExpenseType;
+    const single = await created(ana, "Gás", 12_000, "2026-10-02");
+    const series = await created(ana, "Gás", 12_000, "2026-10-03", {
+      recurrence: { freq: "monthly" },
+    });
+    const plan = await created(ana, "Gás", 12_000, "2026-10-04", {
+      installments: 2,
+    });
+    await set(ana, single.first, { type: "fixed", scope: "name" });
+    expect(await typeOf(ana, single.first)).toEqual(["fixed", "name"]);
+    // The entry's own correction wins over the name's.
+    const other = await created(ana, "Gás", 9_000, "2026-10-05");
+    expect(await typeOf(ana, other.first)).toEqual(["fixed", "name"]);
+    await set(ana, other.first, { type: "variable", scope: "entry" });
+    expect(await typeOf(ana, other.first)).toEqual(["variable", "entry"]);
+    expect(await typeOf(ana, single.first)).toEqual(["fixed", "name"]);
+    // The name's rule reaches neither the series nor the installments.
+    await set(ana, single.first, { type: "variable", scope: "name" });
+    expect(await typeOf(ana, series.first)).toEqual(["fixed", null]);
+    expect(await typeOf(ana, plan.first)).toEqual(["installment", null]);
+    await set(ana, series.first, { type: "variable", scope: "series" });
+    for (const id of series.ids) {
+      expect(await typeOf(ana, id)).toEqual(["variable", "series"]);
+    }
+    // Back to automatic, one scope at a time.
+    expect(
+      await set(ana, series.first, { type: null, scope: "series" }),
+    ).toMatchObject({ expenseType: "fixed" });
+    expect(
+      await set(ana, other.first, { type: null, scope: "name" }),
+    ).toMatchObject({ expenseType: "variable" });
+    expect(await typeOf(ana, other.first)).toEqual(["variable", null]);
+    expect(await typeOf(ana, single.first)).toEqual(["variable", null]);
+  });
+
+  it("the reports follow the correction, and the sums still add up", async () => {
+    const day = "2026-10-06";
+    const light = await created(ana, "Energia", 19_000, day);
+    const gym = await created(ana, "Lanche fixo", 5_000, day, {
+      recurrence: { freq: "monthly" },
+    });
+    const money = async () =>
+      (await d.reports.paidMoneyByDay(ana, day, day)).get(day);
+    const inCategory = async () =>
+      (
+        await d.reports.paidExpensesByMainCategoryDay(ana, day, day, {
+          variableOnly: true,
+        })
+      )
+        .get(category.groceries)
+        ?.get(day);
+    expect(await money()).toMatchObject({
+      variableCents: 19_000,
+      recurringCents: 5_000,
+    });
+    await d.types.setExpenseType(ana, light.first, {
+      type: "fixed",
+      scope: "name",
+    });
+    await d.types.setExpenseType(ana, gym.first, {
+      type: "variable",
+      scope: "series",
+    });
+    expect(await money()).toMatchObject({
+      variableCents: 5_000,
+      recurringCents: 19_000,
+    });
+    expect(await inCategory()).toBe(5_000);
+  });
+});
+
+describe("the months ahead", () => {
+  it("the name's rule catches entries created later, in another case and accent, never another person's", async () => {
+    const first = await created(ana, "Água", 8_000, "2026-09-08");
+    const brunos = await created(bruno, "Água", 8_000, "2026-09-08");
+    await d.types.setExpenseType(ana, first.first, {
+      type: "fixed",
+      scope: "name",
+    });
+    const later = await created(ana, "AGUA", 8_300, "2026-10-08");
+    const longer = await created(ana, "Água de coco", 900, "2026-10-08");
+    expect(await typeOf(ana, later.first)).toEqual(["fixed", "name"]);
+    expect(await typeOf(ana, longer.first)).toEqual(["variable", null]);
+    expect(await typeOf(bruno, brunos.first)).toEqual(["variable", null]);
+  });
+
+  it("the series' correction goes along with Este e os próximos", async () => {
+    const { ids, first } = await created(ana, "Luz", 20_000, "2026-08-07", {
+      recurrence: { freq: "monthly" },
+    });
+    await d.types.setExpenseType(ana, first, {
+      type: "variable",
+      scope: "series",
+    });
+    const third = ids[2] ?? "";
+    await d.transactions.updateTransaction(
+      ana,
+      third,
+      { amountCents: 25_000 },
+      "future",
+    );
+    const t = d.schema.transactions;
+    const rows = await d.db
+      .select({ id: t.id, recurrenceId: t.recurrenceId })
+      .from(t)
+      .where(eq(t.description, "Luz"));
+    expect(new Set(rows.map((row) => row.recurrenceId)).size).toBe(2);
+    for (const row of rows) {
+      expect(await typeOf(ana, row.id)).toEqual(["variable", "series"]);
+    }
+  });
+});
+
+describe("Desfazer", () => {
+  it("puts back the entry, the name's rule and the series", async () => {
+    const single = await created(ana, "Feirinha", 3_000, "2026-10-09");
+    const twin = await created(ana, "Feirinha", 3_000, "2026-10-08");
+    const { setExpenseType: set, restoreExpenseType: restore } = d.types;
+    const own = await set(ana, single.first, { type: "fixed", scope: "entry" });
+    // "Todos com este nome" clears the entry's own; undoing brings it back.
+    const byName = await set(ana, single.first, {
+      type: "variable",
+      scope: "name",
+    });
+    expect(byName.undo).toMatchObject({ entryType: "fixed", nameType: null });
+    const again = await set(ana, twin.first, { type: "fixed", scope: "name" });
+    expect(again.undo).toMatchObject({ nameType: "variable" });
+    await restore(ana, again.undo);
+    expect(await typeOf(ana, twin.first)).toEqual(["variable", "name"]);
+    await restore(ana, byName.undo);
+    expect(await typeOf(ana, twin.first)).toEqual(["variable", null]);
+    expect(await typeOf(ana, single.first)).toEqual(["fixed", "entry"]);
+    await restore(ana, own.undo);
+    expect(await typeOf(ana, single.first)).toEqual(["variable", null]);
+
+    const series = await created(ana, "Revista", 2_000, "2026-10-01", {
+      recurrence: { freq: "monthly" },
+    });
+    const changed = await set(ana, series.first, {
+      type: "variable",
+      scope: "series",
+    });
+    await restore(ana, changed.undo);
+    expect(await typeOf(ana, series.first)).toEqual(["fixed", null]);
+  });
+});
+
+describe("refusals", () => {
+  it("installments, other kinds, deleted entries and the wrong scope", async () => {
+    const set = d.types.setExpenseType;
+    const plan = await created(ana, "Mesa", 30_000, "2026-10-01", {
+      installments: 3,
+    });
+    const series = await created(ana, "Jornal", 3_000, "2026-10-01", {
+      recurrence: { freq: "monthly" },
+    });
+    const single = await created(ana, "Livro", 3_000, "2026-10-01");
+    const income = await d.transactions.createTransaction(ana, {
+      kind: "income",
+      amountCents: 100,
+      accountId: account.ana,
+      categoryId: null,
+      description: "Venda",
+      occurredOn: "2026-10-01",
+    });
+    const type = "fixed" as const;
+    await expect(
+      set(ana, plan.first, { type, scope: "entry" }),
+    ).rejects.toThrow("parcela");
+    await expect(
+      set(ana, income.ids[0] ?? "", { type, scope: "entry" }),
+    ).rejects.toThrow("Só despesas");
+    for (const scope of ["entry", "name"] as const) {
+      await expect(set(ana, series.first, { type, scope })).rejects.toThrow(
+        "se repete",
+      );
+    }
+    await expect(
+      set(ana, single.first, { type, scope: "series" }),
+    ).rejects.toThrow("não se repete");
+    await d.transactions.deleteTransaction(ana, single.first);
+    await expect(
+      set(ana, single.first, { type, scope: "entry" }),
+    ).rejects.toThrow("não encontrado");
+  });
+
+  it("someone else's ids, when correcting and when undoing", async () => {
+    const { setExpenseType: set, restoreExpenseType: restore } = d.types;
+    const single = await created(ana, "Xerox", 500, "2026-10-01");
+    const series = await created(ana, "Clube", 500, "2026-10-01", {
+      recurrence: { freq: "monthly" },
+    });
+    await expect(
+      set(bruno, single.first, { type: "fixed", scope: "entry" }),
+    ).rejects.toThrow("não encontrado");
+    const mine = await set(ana, single.first, { type: "fixed", scope: "name" });
+    const mineToo = await set(ana, series.first, {
+      type: "variable",
+      scope: "series",
+    });
+    await expect(restore(bruno, mine.undo)).rejects.toThrow("não encontrado");
+    await expect(restore(bruno, mineToo.undo)).rejects.toThrow(
+      "não encontrado",
+    );
+    expect(await typeOf(ana, single.first)).toEqual(["fixed", "name"]);
+    expect(await typeOf(ana, series.first)).toEqual(["variable", "series"]);
+    const rules = d.schema.expenseTypeRules;
+    expect(
+      await d.db.select().from(rules).where(eq(rules.userId, "bruno")),
+    ).toEqual([]);
   });
 });

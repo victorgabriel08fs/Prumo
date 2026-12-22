@@ -353,6 +353,8 @@ describe("DayExpenses", () => {
     notes: null,
     tags: [],
     goalId: null,
+    expenseType: "variable",
+    expenseTypeSource: null,
   });
 
   it("lists the day's expenses with their total and the way to the statement", () => {

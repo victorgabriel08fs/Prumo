@@ -48,6 +48,8 @@ function item(patch: Partial<StatementItem>): StatementItem {
     notes: null,
     tags: [],
     goalId: null,
+    expenseType: "variable",
+    expenseTypeSource: null,
     ...patch,
   };
 }
