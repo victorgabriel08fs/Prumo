@@ -8,6 +8,7 @@ import { ImportFlow } from "./import-flow";
 import { importedAtLabel, importPeriodLabel, recentImportView } from "./labels";
 import { MappingStep } from "./mapping-step";
 import { RecentImports } from "./recent-imports";
+import type { TransferChoice } from "./review-model";
 import { ReviewRowItem, ReviewStep } from "./review-step";
 import { SummaryStep } from "./summary-step";
 import type { ReviewStage } from "./types";
@@ -204,7 +205,11 @@ describe("ImportFlow", () => {
 });
 
 describe("ReviewRowItem", () => {
-  const render = (item: ReviewRow) =>
+  const render = (
+    item: ReviewRow,
+    choice: TransferChoice = "pending",
+    intoCard = false,
+  ) =>
     renderToStaticMarkup(
       <ul>
         <ReviewRowItem
@@ -220,6 +225,9 @@ describe("ReviewRowItem", () => {
             (category) => category.id === item.categoryId,
           )}
           onCategoryChange={() => {}}
+          intoCard={intoCard}
+          transferChoice={choice}
+          onTransferChoice={() => {}}
         />
       </ul>,
     );
@@ -240,6 +248,58 @@ describe("ReviewRowItem", () => {
     const html = render(row({ status: "duplicate", categoryId: null }));
     expect(text(html)).toContain("Já existe");
     expect(html).toMatch(/type="checkbox"[^>]*disabled=""/);
+  });
+
+  describe("a row that looks like a transfer", () => {
+    const transfer = {
+      id: "t1",
+      accountId: "a2",
+      accountName: "Itaú",
+      description: "PIX enviado",
+      occurredOn: "2026-10-12",
+    };
+    const entered = row({
+      kind: "income",
+      amountCents: 5_000,
+      categoryId: null,
+      transfer,
+    });
+
+    it("asks, with the category still there", () => {
+      const html = render(entered);
+      const visible = text(html);
+      expect(visible).toContain(
+        "Parece transferência: saiu de Itaú em 12/out (“PIX enviado”).",
+      );
+      expect(visible).toContain("É transferência");
+      expect(visible).toContain("Não é");
+      expect(html).toContain("<select");
+      expect(text(render(row({ transfer })))).toContain(
+        "Parece transferência: entrou em Itaú em 12/out",
+      );
+      expect(text(render(entered, "pending", true))).toContain(
+        "Parece o pagamento da fatura: saiu de Itaú em 12/out.",
+      );
+    });
+
+    it("trades the category for a badge once confirmed", () => {
+      const html = render(entered, "confirmed");
+      const visible = text(html);
+      expect(visible).toContain("Transferência de Itaú");
+      expect(visible).toContain("Não conta como receita nem despesa.");
+      expect(visible).toContain("Desfazer");
+      expect(visible).not.toContain("É transferência");
+      expect(html).not.toContain("<select");
+      expect(text(render(row({ transfer }), "confirmed"))).toContain(
+        "Transferência para Itaú",
+      );
+    });
+
+    it("is a plain row once refused", () => {
+      const html = render(entered, "dismissed");
+      expect(html).not.toContain('role="group"');
+      expect(html).toContain("<select");
+    });
   });
 
   it("explains look-alikes, flags and scheduled entries", () => {
@@ -330,6 +390,61 @@ describe("ReviewStep", () => {
     expect(visible).toContain("Importar 2 lançamentos");
     expect(visible).toContain("Hoje · qua, 14 out");
     expect(visible).not.toContain("Ajustar colunas");
+    expect(visible).not.toContain("Transferências");
+  });
+
+  it("counts the rows that look like transfers and confirms none", () => {
+    const transfer = {
+      id: "t1",
+      accountId: "a2",
+      accountName: "Itaú",
+      description: "PIX enviado",
+      occurredOn: "2026-10-12",
+    };
+    const render = (rows: ReviewRow[]) =>
+      text(
+        renderToStaticMarkup(
+          <ReviewStep
+            data={{ ...data, rows }}
+            account={accounts[1] as (typeof accounts)[number]}
+            categories={categories}
+            today="2026-10-14"
+            confirming={false}
+            rereading={false}
+            error={null}
+            onConfirm={() => {}}
+            onInvert={() => {}}
+            onAdjustColumns={null}
+            onCancel={() => {}}
+          />,
+        ),
+      );
+    const payment = row({
+      flag: "payment",
+      kind: "income",
+      amountCents: 9_000,
+      transfer,
+    });
+    const one = render([payment]);
+    expect(one).toContain(
+      "1 lançamento parece transferência entre suas contas. Confirme na linha.",
+    );
+    expect(one).toContain("Transferências1");
+    expect(one).toContain("Parece o pagamento da fatura: saiu de Itaú");
+    // Asked about in the row, not in the notice; and left out until then.
+    expect(one).not.toContain("ficou desmarcado");
+    expect(one).toContain("0 de 1 selecionados");
+
+    const more = render([
+      payment,
+      row({ externalId: "ofx:5", transfer: { ...transfer, id: "t2" } }),
+      row({ externalId: "ofx:6", flag: "payment" }),
+    ]);
+    expect(more).toContain(
+      "2 lançamentos parecem transferências entre suas contas. Confirme cada um.",
+    );
+    expect(more).toContain("O pagamento da fatura ficou desmarcado");
+    expect(more).toContain("1 de 3 selecionados");
   });
 });
 
@@ -425,6 +540,34 @@ describe("SummaryStep", () => {
     );
     expect(visible).toContain("Importação desfeita");
     expect(visible).not.toContain("Desfazer importação");
+    expect(visible).not.toContain("voltou a ser");
+  });
+
+  it("tells about the transfers, in and undone", () => {
+    const render = (transfers: number, undone: boolean, reverted = 0) =>
+      text(
+        renderToStaticMarkup(
+          <SummaryStep
+            result={{ ...result, transfers }}
+            accountId="a1"
+            accountName="Conta principal"
+            undoing={false}
+            undone={undone}
+            reverted={reverted}
+            onUndo={() => {}}
+            onAnother={() => {}}
+          />,
+        ),
+      );
+    expect(render(0, false)).not.toContain("transferência");
+    expect(render(1, false)).toContain("1 entrou como transferência.");
+    expect(render(2, false)).toContain("2 entraram como transferência.");
+    expect(render(1, true, 1)).toContain(
+      "1 lançamento de outra conta voltou a ser receita ou despesa.",
+    );
+    expect(render(2, true, 2)).toContain(
+      "2 lançamentos de outras contas voltaram a ser receita ou despesa.",
+    );
   });
 });
 

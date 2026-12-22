@@ -27,6 +27,14 @@ export function entriesLabel(count: number): string {
   return `${formatInt.format(count)} ${count === 1 ? "lançamento" : "lançamentos"}`;
 }
 
+/** After an undo: transfers it took apart; null when there were none. */
+export function revertedLabel(count: number): string | null {
+  if (count === 0) return null;
+  return count === 1
+    ? "1 lançamento de outra conta voltou a ser receita ou despesa."
+    : `${formatInt.format(count)} lançamentos de outras contas voltaram a ser receita ou despesa.`;
+}
+
 /** "Hoje às 10:32", "Ontem às 18:05", "12/out às 09:00". */
 export function importedAtLabel(
   createdAt: Date,

@@ -10,6 +10,7 @@ import { actionErrorMessage } from "@/components/transactions/action-result";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { undoImportAction } from "@/server/actions/imports";
+import { revertedLabel } from "./labels";
 import type { RecentImportView } from "./types";
 
 const formatInt = new Intl.NumberFormat("pt-BR");
@@ -33,8 +34,9 @@ export function RecentImports({ items }: { items: RecentImportView[] }) {
         return;
       }
       const undone = result?.data?.undone ?? 0;
+      const reverted = revertedLabel(result?.data?.reverted ?? 0);
       toast(
-        `Importação desfeita: ${formatInt.format(undone)} ${undone === 1 ? "lançamento removido" : "lançamentos removidos"}.`,
+        `Importação desfeita: ${formatInt.format(undone)} ${undone === 1 ? "lançamento removido" : "lançamentos removidos"}.${reverted ? ` ${reverted}` : ""}`,
       );
     } catch {
       toast.error("Não conseguimos desfazer. Verifique a conexão.");

@@ -45,6 +45,8 @@ type Step =
       accountId: string;
       accountName: string;
       undone: boolean;
+      /** Entries of other accounts the undo turned back from transfers. */
+      reverted: number;
     };
 
 const UPLOAD_ERROR =
@@ -166,6 +168,7 @@ export function ImportFlow({
       accountId: target.id,
       accountName: target.name,
       undone: false,
+      reverted: 0,
     });
   }
 
@@ -181,7 +184,11 @@ export function ImportFlow({
         setError(message);
         return;
       }
-      setStep({ ...step, undone: true });
+      setStep({
+        ...step,
+        undone: true,
+        reverted: result?.data?.reverted ?? 0,
+      });
     } catch {
       setError("Não conseguimos desfazer. Verifique a conexão.");
     }
@@ -268,6 +275,7 @@ export function ImportFlow({
             accountName={step.accountName}
             undoing={undo.isPending}
             undone={step.undone}
+            reverted={step.reverted}
             onUndo={undoImport}
             onAnother={restart}
           />
