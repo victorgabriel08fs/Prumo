@@ -170,6 +170,53 @@ describe("createCategorySuggester", () => {
   });
 });
 
+describe("fallback", () => {
+  const fallback = () => "padrao";
+
+  it("answers only after the rules and the history", () => {
+    const suggest = createCategorySuggester(
+      [
+        {
+          description: "Ifood pedido",
+          kind: "expense",
+          categoryId: "historico",
+          uses: 1,
+          lastUsedOn: "2026-10-01",
+        },
+      ],
+      [
+        {
+          pattern: "uber",
+          kind: "expense",
+          categoryId: "regra",
+          accountId: null,
+          hits: 1,
+        },
+      ],
+      fallback,
+    );
+    const of = (text: string) => suggest(text, "expense", "acc");
+    expect(of("UBER")).toEqual({ categoryId: "regra", source: "rule" });
+    expect(of("UBER POSTO")).toEqual({ categoryId: "regra", source: "rule" });
+    expect(of("IFOOD PEDIDO 12")).toEqual({
+      categoryId: "historico",
+      source: "history",
+    });
+    expect(of("IFOOD PEDIDO CASA")).toEqual({
+      categoryId: "historico",
+      source: "similar",
+    });
+    for (const text of ["NETFLIX", "99", "PIX"]) {
+      expect(of(text)).toEqual({ categoryId: "padrao", source: "default" });
+    }
+  });
+
+  it("may have nothing to say", () => {
+    const suggest = createCategorySuggester([], [], () => null);
+    expect(suggest("NETFLIX", "expense", "acc")).toBeNull();
+  });
+});
+
 describe("learnablePattern", () => {
   it("keeps the whole description key", () => {
     expect(learnablePattern("Café")).toBe("cafe");
