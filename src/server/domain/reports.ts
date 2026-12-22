@@ -32,9 +32,12 @@ import { db } from "@/server/db/client";
 import {
   type CategoryKind,
   categories,
+  expenseTypeRules,
+  recurrences,
   transactions,
 } from "@/server/db/schema";
 import { type PeriodRange, toRange, type UserContext } from "./context";
+import { EXPENSE_TYPE, NAME_RULE_JOIN, SERIES_JOIN } from "./expense-type";
 import {
   accountsOf,
   allAccountsOf,
@@ -784,25 +787,27 @@ export async function paidIncomeByDay(
 
 /** Money of one day (magnitudes, never below 0). */
 export type DayMoney = {
-  /** Paid expenses outside recurrences and installment plans. */
+  /** Paid expenses whose Tipo de gasto is variable. */
   variableCents: number;
-  /** Paid expenses of a recurrence or an installment plan. */
+  /** Paid expenses that are fixed or installments. */
   recurringCents: number;
   /** Paid income, recurring included. */
   incomeCents: number;
 };
 
 /**
- * Variable spending: a paid expense that is not an occurrence of a recurrence
- * (subscriptions included) nor an installment. Card purchases count on their
- * purchase date; paying an invoice is a transfer and stays out.
+ * Variable spending: a paid expense whose Tipo de gasto is variable (doc 03
+ * §16) — without a correction by the person, one that is not an occurrence of
+ * a recurrence (subscriptions included) nor an installment. Needs the joins of
+ * expense-type.ts. Card purchases count on their purchase date; paying an
+ * invoice is a transfer and stays out.
  */
-const VARIABLE_EXPENSE = sql`${transactions.kind} = 'expense' and ${transactions.recurrenceId} is null and ${transactions.installmentPlanId} is null`;
-const RECURRING_EXPENSE = sql`${transactions.kind} = 'expense' and (${transactions.recurrenceId} is not null or ${transactions.installmentPlanId} is not null)`;
+const VARIABLE_EXPENSE = sql`${transactions.kind} = 'expense' and ${EXPENSE_TYPE} = 'variable'`;
+const RECURRING_EXPENSE = sql`${transactions.kind} = 'expense' and ${EXPENSE_TYPE} <> 'variable'`;
 
 /**
  * Paid money per day from `start` to `end` (inclusive): variable spending,
- * recurring spending (recurrences and installments) and income, in one read.
+ * recurring spending (fixed and installments) and income, in one read.
  * Transfers and adjustments are other kinds and stay out. Days with all
  * three at 0 are left out.
  */
@@ -828,6 +833,8 @@ export async function paidMoneyByDay(
         ),
     })
     .from(transactions)
+    .leftJoin(recurrences, SERIES_JOIN)
+    .leftJoin(expenseTypeRules, NAME_RULE_JOIN)
     .where(
       and(
         eq(transactions.userId, ctx.userId),
@@ -868,8 +875,7 @@ export function dayMoneySeries(
  * Paid expenses per main category (subcategories rolled into their parent)
  * and day, from `start` to `end` (inclusive), as `expensesByDay` counts them
  * (card purchases on their purchase date). Uncategorized expenses stay out.
- * With `variableOnly`, only variable spending (no recurrence occurrences nor
- * installments), as `paidMoneyByDay` counts it.
+ * With `variableOnly`, only variable spending, as `paidMoneyByDay` counts it.
  */
 export async function paidExpensesByMainCategoryDay(
   ctx: UserContext,
@@ -894,6 +900,8 @@ export async function paidExpensesByMainCategoryDay(
         eq(categories.userId, ctx.userId),
       ),
     )
+    .leftJoin(recurrences, SERIES_JOIN)
+    .leftJoin(expenseTypeRules, NAME_RULE_JOIN)
     .where(
       and(
         eq(transactions.userId, ctx.userId),
@@ -902,8 +910,7 @@ export async function paidExpensesByMainCategoryDay(
         eq(transactions.status, "paid"),
         between(transactions.occurredOn, start, end),
         sql`${categories.id} is not null`,
-        variableOnly ? isNull(transactions.recurrenceId) : undefined,
-        variableOnly ? isNull(transactions.installmentPlanId) : undefined,
+        variableOnly ? VARIABLE_EXPENSE : undefined,
       ),
     )
     .groupBy(sql`1`, sql`2`);
