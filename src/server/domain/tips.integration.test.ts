@@ -222,6 +222,8 @@ describe("tips per user", () => {
         context: state.context,
       }),
     ).toEqual([
+      "pagar-varios-de-uma-vez",
+      "importacao-mais-esperta",
       "nova-transacao-layout",
       "novidade-aporte-de-uma-conta",
       "novidade-exportar-e-excluir",

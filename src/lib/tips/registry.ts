@@ -644,6 +644,34 @@ export const TIPS: readonly Tip[] = [
     when: { hasAccounts: true },
     placement: ["top", "bottom"],
   },
+  // Novidades de 22/dez/2026 --------------------------------------------------
+  {
+    id: "pagar-varios-de-uma-vez",
+    kind: "novidade",
+    // Only in Ajustes › Novidades: "Selecionar" only shows when there are
+    // scheduled entries, and the Extrato already has its tips.
+    routes: [],
+    anchor: null,
+    title: "Pague várias contas de uma vez",
+    body: "No Extrato, toque em Selecionar nos Agendados, marque o que já pagou e informe a data uma vez só.",
+    since: "2026-12-22",
+    order: 37,
+    icon: "sparkles",
+    link: { href: "/extrato", label: "Ir ao Extrato" },
+  },
+  {
+    id: "importacao-mais-esperta",
+    kind: "novidade",
+    routes: [],
+    anchor: null,
+    title: "Importação mais esperta",
+    body: "O extrato já chega com categorias sugeridas, reconhece transferências entre as suas contas e aponta o que se repete todo mês.",
+    since: "2026-12-22",
+    order: 38,
+    when: { flag: "importar_extrato" },
+    icon: "file-up",
+    link: { href: "/importar", label: "Importar um extrato" },
+  },
 ];
 
 /** A screen shows at most this many tips in a row (doc 02 §6.2). */

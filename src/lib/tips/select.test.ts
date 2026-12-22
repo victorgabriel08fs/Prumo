@@ -337,6 +337,8 @@ describe("novidades feed", () => {
         context: withImport,
       }),
     ).toEqual([
+      "pagar-varios-de-uma-vez",
+      "importacao-mais-esperta",
       "nova-transacao-layout",
       "novidade-aporte-de-uma-conta",
       "novidade-exportar-e-excluir",
