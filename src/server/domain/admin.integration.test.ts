@@ -963,6 +963,20 @@ describe("deleting an account", () => {
       totalCents: 23_600,
       fuel: "gasoline",
     });
+    // Economizar: a type by name and a limit applied to a category.
+    await m.db.insert(s.expenseTypeRules).values({
+      userId: rui,
+      nameKey: "energia",
+      expenseType: "fixed",
+    });
+    await m.db.insert(s.savingCommitments).values({
+      userId: rui,
+      categoryId: categories[0]?.id ?? "",
+      month: "2026-11-01",
+      baselineCents: 76_000,
+      limitCents: 52_000,
+      budgetCents: 52_000,
+    });
     await m.db.insert(s.rangeReadings).values({
       userId: rui,
       vehicleId: vehicle.id,
