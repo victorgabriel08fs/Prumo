@@ -5,7 +5,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export const stepRowClass = "flex min-h-16 items-center gap-3 py-2.5";
+// Too narrow for text beside the icon (large text on a phone): the text goes
+// below. The `li` is the container measured.
+export const stepRowClass =
+  "flex min-h-16 items-center gap-3 py-2.5 @max-[14rem]:flex-wrap @max-[14rem]:gap-y-1";
 
 export function StepBadge({
   number,
@@ -64,7 +67,7 @@ export function Step({
         highlight={highlight}
         disabled={locked}
       />
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col @max-[14rem]:order-last @max-[14rem]:basis-full">
         <span
           className={cn(
             "text-body font-semibold",
@@ -79,22 +82,28 @@ export function Step({
       </span>
       {done ? (
         <>
-          <Check aria-hidden="true" className="size-5 shrink-0 text-income" />
+          <Check
+            aria-hidden="true"
+            className="size-5 shrink-0 text-income @max-[14rem]:ml-auto"
+          />
           <span className="sr-only">feito</span>
         </>
       ) : link ? (
         <ChevronRight
           aria-hidden="true"
-          className="size-5 shrink-0 text-fg-3"
+          className="size-5 shrink-0 text-fg-3 @max-[14rem]:ml-auto"
         />
       ) : (
-        <Lock aria-hidden="true" className="size-4.5 shrink-0 text-fg-3" />
+        <Lock
+          aria-hidden="true"
+          className="size-4.5 shrink-0 text-fg-3 @max-[14rem]:ml-auto"
+        />
       )}
     </>
   );
 
   return (
-    <li>
+    <li className="@container">
       {link ? (
         <Link
           href={link}

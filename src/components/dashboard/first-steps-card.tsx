@@ -18,7 +18,8 @@ const ICONS: Record<FirstStepId, ReactNode> = {
  */
 export function FirstStepsCard({ steps, done, total }: FirstSteps) {
   return (
-    <Card className="p-5">
+    // The padding does not grow with large text: the steps need the width.
+    <Card className="p-[min(1.25rem,20px)]">
       <h2 className="text-title-3 text-fg">Primeiros passos</h2>
       <p className="mt-1 text-callout text-fg-2">
         {done} de {total} prontos
