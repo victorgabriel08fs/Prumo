@@ -244,6 +244,10 @@ A tarefa foi entregue em 12/11/2026 (ver "Entregue"). Fica para depois:
 - **Confirmar o `User-Agent` da Vercel no primeiro cron real** (`vercel-cron/1.0` é suposição): ver em Administração › Rotina se a execução das 06:00 aparece como "Automática (Vercel)". Se aparecer "Manual (curl)", ajustar o prefixo em `src/app/api/cron/daily/route.ts`.
 - ~~Definir o `CRON_SECRET` em Production~~: feito pelo dono em 10/11/2026; o "Rodar agora" funcionou. Falta só a confirmação da execução automática (item acima).
 
+## Testes e2e: o que ficou de fora
+
+- [ ] `edicao-por-linha.spec.ts:94` falhou uma vez: depois de escolher a conta, a folha "Nova transação" não foi encontrada. Não se repetiu em cerca de 200 tentativas; causa desconhecida.
+
 ## Acessibilidade — depois
 
 Sobrou da tarefa "Acessibilidade e textos" (entregue em 06/11/2026), medido a 200% de texto em 360 px:
@@ -279,6 +283,11 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 - Riscos: (1) mais um cron para consultar os preços; o plano Hobby da Vercel já está com 7 crons no `vercel.json`, no limite que a Vercel aceitou, então talvez seja preciso juntar a consulta num cron existente; (2) ler preço de outras lojas por scraping fere termos de uso e quebra com facilidade, então só fontes com API oficial ou preço manual; (3) o preço de um link é dado público, mas a lista de desejos é da pessoa: isolar por conta como o resto.
 
 ## Entregue
+
+### Testes e2e estáveis (versão 0.38.2) — 21/12/2026
+
+- [x] `e2e/test.ts`: `goto` e `reload` esperam a hidratação (`e2e/ready.ts`), sem aumentar tempos nem repetir testes; datas "ontem" no dia 1 e frase de aprendizado sem colisão com outros specs.
+- [x] Correções no app: o aviso "Despesa salva" não cobre mais "Salvar" e "Adicionar outra"; em "Comparar autonomia", o erro do campo focado aparece depois de salvar; os dias futuros da revisão semanal usam `--text-3` em vez de opacidade (contraste).
 
 ### Lançamento sem rolagem (versão 0.38.0) — 20/12/2026
 
