@@ -47,6 +47,12 @@ type GroupedColumnChartProps = {
   describeGroup: (index: number, hideValues: boolean) => string;
   /** Accessible name of the whole chart. */
   label: string;
+  /**
+   * A value to compare the columns with (an average), as a solid line across
+   * them: dashes are for projections and targets (doc 02 §9.2). Say what it
+   * is in text beside the chart.
+   */
+  reference?: number;
   plotClassName?: string;
   className?: string;
 };
@@ -67,6 +73,7 @@ export function GroupedColumnChart({
   formatTick,
   describeGroup,
   label,
+  reference,
   plotClassName = "h-40",
   className,
 }: GroupedColumnChartProps) {
@@ -184,6 +191,15 @@ export function GroupedColumnChart({
             );
           })}
         </div>
+        {reference !== undefined ? (
+          <span
+            aria-hidden="true"
+            data-reference=""
+            data-privacy-value=""
+            className="pointer-events-none absolute right-11 left-0 border-t-2 border-fg-2"
+            style={{ top: `${topPercent(reference, ticks)}%` }}
+          />
+        ) : null}
       </div>
 
       <div aria-hidden="true" className="mt-1.5 mr-11 flex">

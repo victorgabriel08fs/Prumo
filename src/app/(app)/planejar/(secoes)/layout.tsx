@@ -1,6 +1,10 @@
+import { PiggyBank } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { RouteTabs } from "@/components/app/route-tabs";
+import { SAVINGS_HREF } from "@/components/planning/savings/model";
+import { Button } from "@/components/ui/button";
 import { SegmentedLinks } from "@/components/ui/segmented-control";
 
 const SECTIONS = [
@@ -18,7 +22,17 @@ const SECTIONS = [
 export default function PlanejarLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Planejar" />
+      <PageHeader
+        title="Planejar"
+        actions={
+          <Button asChild variant="tonal" size="sm">
+            <Link href={SAVINGS_HREF}>
+              <PiggyBank aria-hidden="true" />
+              Economizar
+            </Link>
+          </Button>
+        }
+      />
       <div data-tip="planning-sections">
         <Suspense
           fallback={

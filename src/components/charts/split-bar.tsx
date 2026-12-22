@@ -3,15 +3,20 @@ import { cn } from "@/lib/utils";
 
 export type SplitSegment = {
   key: string;
-  value: number;
   /** CSS color, e.g. `var(--chart-1)`. */
   color: string;
-};
+  /** Named in the default summary ("Fixas 47%"). */
+  label?: string;
+  percent?: number;
+} & ({ cents: number; value?: never } | { value: number; cents?: never });
 
 type SplitBarProps = {
   segments: readonly SplitSegment[];
-  /** Spoken summary ("Investido R$ 130.000, 51%; juros R$ 122.988, 49%"). */
-  summary: string;
+  /**
+   * Spoken summary ("Investido R$ 130.000, 51%; juros R$ 122.988, 49%"). By
+   * default, the labels and percentages of the segments.
+   */
+  summary?: string;
   className?: string;
 };
 
@@ -20,12 +25,18 @@ type SplitBarProps = {
  * ends, a 2px surface gap between segments, no text inside the marks.
  */
 export function SplitBar({ segments, summary, className }: SplitBarProps) {
-  const visible = segments.filter((segment) => segment.value > 0);
-  const total = visible.reduce((sum, segment) => sum + segment.value, 0);
+  const sizeOf = (segment: SplitSegment) => segment.cents ?? segment.value;
+  const visible = segments.filter((segment) => sizeOf(segment) > 0);
+  const total = visible.reduce((sum, segment) => sum + sizeOf(segment), 0);
+  const spoken =
+    summary ??
+    segments
+      .map((segment) => `${segment.label} ${segment.percent}%`)
+      .join(", ");
   return (
     <div
       role="img"
-      aria-label={summary}
+      aria-label={spoken}
       className={cn("flex h-2.5 w-full gap-0.5", className)}
     >
       {visible.map((segment, index) => (
@@ -39,7 +50,7 @@ export function SplitBar({ segments, summary, className }: SplitBarProps) {
           )}
           style={
             {
-              width: `${total > 0 ? (segment.value / total) * 100 : 0}%`,
+              width: `${total > 0 ? (sizeOf(segment) / total) * 100 : 0}%`,
               "--segment": segment.color,
             } as CSSProperties
           }
