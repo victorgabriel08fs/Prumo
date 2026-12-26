@@ -7,8 +7,10 @@ export const WORDMARK_LETTERS =
   "M16 32a18 18 0 1 0 36 0a18 18 0 1 0 -36 0M70 14V50M70 32A18 18 0 0 1 100.73 19.27M114.72792206135786 14V32A18 18 0 0 0 150.72792206135784 32M150.72792206135784 14V50M168.72792206135784 14V50M168.72792206135784 29.5A15.5 15.5 0 0 1 199.72792206135784 29.5V50M199.72792206135784 29.5A15.5 15.5 0 0 1 230.72792206135784 29.5V50M248.72792206135784 32a18 18 0 1 0 36 0a18 18 0 1 0 -36 0";
 /** The p's stem. */
 export const WORDMARK_STEM = "M16 14V62";
+/** The diamond weight alone, with its top point at the origin. */
+export const PLUMB_WEIGHT_PATH = "M0 0l8.5 9.5l-8.5 12.5l-8.5 -12.5Z";
 /** The diamond weight under the stem. */
-export const WORDMARK_WEIGHT = "M16 58l8.5 9.5l-8.5 12.5l-8.5 -12.5Z";
+export const WORDMARK_WEIGHT = `M16 58${PLUMB_WEIGHT_PATH.slice(4)}`;
 
 /**
  * "prumo" wordmark: letters in the text color (`text-fg` by inheritance),

@@ -102,6 +102,21 @@ test("convida uma pessoa e o convite oferece passkey e leva ao onboarding num na
   await expect(
     guest.getByRole("heading", { name: "Sua primeira conta" }),
   ).toBeVisible();
+  // Mistakes keep the step and save nothing: the focus goes to the field.
+  const name = guest.getByLabel("Nome").filter({ visible: true });
+  await name.fill("");
+  await guest.getByRole("button", { name: "Continuar" }).click();
+  await expect(guest.getByText("Dê um nome para a conta.")).toBeVisible();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await name.fill("Conta principal");
+  const balance = guest.getByLabel("Saldo atual");
+  await balance.fill("abc");
+  await guest.getByRole("button", { name: "Continuar" }).click();
+  await expect(guest.getByText("Use só números, como 1.234,56.")).toBeVisible();
+  await expect(balance).toBeFocused();
+  await expect(balance).toHaveAttribute("aria-invalid", "true");
+  await balance.fill("1234,56");
   await guest.getByRole("button", { name: "Continuar" }).click();
   await expect(guest.getByRole("heading", { name: "Categorias" })).toBeVisible({
     timeout: 30_000,
@@ -109,12 +124,15 @@ test("convida uma pessoa e o convite oferece passkey e leva ao onboarding num na
   await guest.getByRole("button", { name: "Continuar" }).click();
   await expect(guest.getByRole("heading", { name: "Seu mês" })).toBeVisible();
   await guest.getByRole("button", { name: "Concluir" }).click();
+  await expect(
+    guest.getByRole("heading", { name: "Tudo no prumo, Elisa" }),
+  ).toBeVisible({ timeout: 30_000 });
+  const summary = guest.getByRole("list").filter({ visible: true });
+  await expect(summary).toContainText("Conta principal");
+  await expect(summary).toContainText(/R\$\s1\.234,56/);
+  await guest.getByRole("link", { name: "Ir para o Início" }).click();
   await expect(guest).toHaveURL(/\/inicio$/, { timeout: 30_000 });
   await waitUntilHydrated(guest);
-  // The cursor stays where "Concluir" was, and the "Tudo pronto" toast can
-  // come up right under it: Sonner pauses a hovered toast, and tips wait for
-  // toasts to leave, so the balloon would never come. Move it away.
-  await guest.mouse.move(0, 0);
   const tip = guest.getByRole("dialog", { name: "Registre em segundos" });
   await expect(tip).toBeVisible({ timeout: 30_000 });
   await expect(tip.getByText("Dica 1 de 3")).toBeVisible();

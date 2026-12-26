@@ -44,6 +44,7 @@ const SCREENS = [
   "/admin/flags",
   "/admin/atividade",
   "/admin/rotina",
+  "/onboarding",
 ];
 
 /** Screens that need an id: the first goal, account and card of the demo. */

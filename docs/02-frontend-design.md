@@ -281,6 +281,7 @@ Coreografia:
 - **Barras e anéis**: crescem de 0 na primeira exibição (600 ms, `--ease-enter`), não em revisitas.
 - **Homepage pública (exceção ao "sem animações decorativas longas" do §1)**: só em `/` (§6.19), com os tempos da Retrospectiva e sempre ligada à rolagem ou à entrada do elemento na tela, uma vez cada. Os tempos ficam só em `src/components/home/motion.ts`: entrada de 480 ms subindo 24 px com stagger de 100 ms (até 4 elementos), contagem de 1 s, a haste do "p" caindo em 600 ms ao carregar, valores virando "••••" em 160 ms, o toast do teclado em 240 ms. O fio que desce pela página, o teclado do exemplo digitando "R$ 64,50" e o peso que encaixa no fim seguem a rolagem (nada se move sozinho). Só `transform` e `opacity`. Com `prefers-reduced-motion`, ou sem JavaScript: tudo já no estado final, o fio inteiro, só o fade de 120 ms. Nada muda fora dessa tela.
 - **Retrospectiva (exceção ao "sem animações decorativas longas" do §1)**: só em `/retrospectiva` (§6.12). Teto de 1 s por animação (15/11/2026, tarefa 22; antes 800 ms, discretas demais). Troca de parte: entra em 360 ms com 48 px de deslocamento, sai em 200 ms. O conteúdo começa 180 ms depois, com `Reveal` de 480 ms subindo 24 px e stagger de 100 ms em no máximo 5 elementos. Número que conta de 0 ao valor em 1 s (ease-out cúbico, começa quando o número já está visível e termina exatamente no valor); barras crescem em 800 ms e anel fecha em 1 s (`--ease-enter`); um único pulso de 480 ms no destaque da parte (ícone da Abertura, dia de maior gasto, ícone do maior gasto). A Abertura também anima ao abrir (a parte só monta depois da hidratação). Valores em lista não contam. Toda animação está ligada a um dado, sem loop, sem confete e sem som; tudo dura até cerca de 1,8 s depois do toque. Com `prefers-reduced-motion`: valores, barras e anéis já no valor final, sem stagger, sem deslocamento e troca de parte por fade de 120 ms. Os tempos ficam só em `src/components/recap/motion.ts`. Nada muda fora dessa tela.
+- **Onboarding (§6.2)**: só keyframes CSS (rodam antes da hidratação), só `transform` e `opacity`, uma vez cada; tempos em `src/components/onboarding/motion.ts`. Troca de passo: entra em 240 ms vindo 24 px da direita (ou da esquerda, ao voltar), sem saída; no primeiro carregamento o texto não se move. Passo 1: o "p" desce 40 px na vertical, sem girar nem balançar (§1), em 720 ms, e os cartões sobem 16 px (480 ms, a partir de 300 ms, stagger de 100 ms). Fio do palco e peso do resumo: 900 ms, o peso passa um pouco e assenta. Faixa do mês: 240 ms. Com movimento reduzido, tudo no estado final e a troca de passo é um fade de 120 ms.
 - **Lista**: itens novos entram com fade + 8 px (stagger 20 ms, no máximo 8 itens); linha recém-criada recebe um realce `--primary-soft` que esmaece em 1,2 s.
 - **Como o movimento é carregado**: `LazyMotion` em `src/components/providers.tsx` (`strict`, com `domMax` carregado à parte em `src/components/ui/motion-features.ts`, por causa de `layoutId` e `drag`) e todo componente anima com `m.*`, nunca `motion.*` (o Biome recusa a importação de `motion`). O pacote `motion/react` faz `import * as` do `framer-motion`, o que mantém tudo no primeiro carregamento; por isso o `next.config.ts` aponta `turbopack.resolveAlias: { "motion/react": "framer-motion" }` (mesmo código, exports que o tree-shaking corta).
 - **`prefers-reduced-motion`**: todo deslocamento vira fade de 120 ms; sem contagem de números, sem stagger, sem crescimento de barras.
@@ -413,7 +414,7 @@ export const viewport: Viewport = {
 | Administradores (Ajustes; barra lateral no desktop) | `/admin/usuarios` · `/admin/flags` · `/admin/atividade` · `/admin/rotina` | contas e convites · feature flags · auditoria · rotina diária (§6.17) |
 | Com sessão, sem o aceite da versão atual | `/aceitar-termos` | aceite dos termos (§6.20); toda outra tela leva para ela |
 | Com sessão bloqueada por inatividade (flag `bloqueio_inatividade`) | `/desbloquear?voltar=` | desbloquear (§6.1); toda outra tela leva para ela |
-| Onboarding | `/onboarding` | 4 passos, logo depois do primeiro acesso ou do convite |
+| Onboarding | `/onboarding` | 4 passos e um resumo, logo depois do primeiro acesso ou do convite |
 | Sem sessão | `/` · `/termos` · `/privacidade` · `/entrar` · `/primeiro-acesso` · `/recuperar` · `/convite/[token]` | homepage (§6.19) · termos de uso e política de privacidade (§6.20, abertas também com sessão) · login · configuração única da primeira conta · recuperação de emergência · convite ou link de redefinição (§6.1) |
 
 Não há "Criar conta": a primeira conta é a do dono, que administra, e as outras chegam por convite (doc 01 §11). Há uma homepage pública em `/`, sem cadastro (§6.19); quem já tem sessão vai de `/` para o Início. Todas as rotas fora das cinco acima exigem sessão, verificada no servidor; as de Administração exigem também o papel de administrador, e quem não o tem vê a página 404.
@@ -696,14 +697,30 @@ Convenções desta seção: wireframes em 390 px; valores de exemplo iguais aos 
 
 ### 6.2 Onboarding (4 passos, < 1 minuto)
 
-Indicador de progresso (4 pontos) no topo; "Pular" no canto.
+Quatro passos e um resumo. Cada passo grava ao avançar (a conta, as categorias desligadas, o início do mês): quem sai no meio não perde o que fez. Ao voltar à rota, o fluxo recomeça do passo 1.
 
-1. **Boas-vindas** — título "Seu dinheiro, claro como deveria ser", 3 benefícios em linhas com ícone, botão "Começar".
-2. **Sua primeira conta** — nome pré-preenchido "Conta principal", chips de tipo (Corrente, Poupança, Dinheiro), **saldo atual** com MoneyInput. Texto de apoio: "Não precisa ser exato — você ajusta depois."
-3. **Categorias** — grade de chips com as categorias padrão, todas ligadas; tocar desliga. "Você pode criar e editar depois."
-4. **Seu mês** — "Seu mês financeiro começa no dia": chips 1 · 5 · 10 · 15 · 20 · Outro. Apoio: "Use o dia em que costuma receber o salário."
+**Cabeçalho** (passos 1 a 4): "Voltar" (a partir do 2), progresso de 4 pontos no meio (o atual é alongado) e "Pular". "Pular" marca o onboarding como feito e vai ao Início, sem gravar o início do mês. Com texto grande, os pontos descem para uma linha própria.
 
-Ao concluir: Início com **3 dicas contextuais** sequenciais (balão apontando): botão "+", previsão do mês, olho do modo discreto. Cada dica some ao tocar fora; só reaparece com "Rever dicas" (§6.16). As regras dos balões e das novidades estão na §6.16.
+1. **Boas-vindas**: "Olá, {nome}", título "Seu dinheiro, claro como deveria ser" (`display`; `title-1` no celular com altura abaixo de 700 px), 3 benefícios com ícone e "Começar".
+2. **Sua primeira conta**: nome pré-preenchido "Conta principal", tipo (Corrente, Poupança, Dinheiro) e **saldo atual** com o apoio "Não precisa ser exato — você ajusta depois." Enter no Nome vai ao Saldo; Enter no Saldo salva. Erros abaixo do campo, com o foco nele: "Dê um nome para a conta." e "Use só números, como 1.234,56." (nada é gravado). Quem já tem conta vê só o aviso "Você já tem conta cadastrada. Dá para criar outras em Contas.".
+3. **Categorias**: grade por Despesas e Receitas, todas ligadas; tocar desliga (`aria-pressed`). Ligada: borda neutra, superfície e selo com check. Desligada: borda tracejada, texto `--fg-3`, ícone neutro e selo com "+". Voltar mostra todas, e dá para religar. Sem nenhuma ligada: "Nenhuma ligada. Você pode criar categorias depois, em Ajustes."
+4. **Seu mês**: "Seu mês financeiro começa no dia": 1 · 5 · 10 · 15 · 20 · Outro (lista de 1 a 28), com o exemplo "Outubro vai de 5/out a 4/nov.". Botão "Concluir".
+
+**Resumo** (depois de "Concluir"; sem progresso, Voltar nem Pular, com o wordmark no topo): "Tudo no prumo, {nome}", "Está salvo. Dá para mudar depois em Contas e Ajustes.", uma lista com a conta criada e o saldo (ou "Conta pronta"), "{n} categorias ligadas" e "Seu mês começa no dia {d}" com o período, e "Ir para o Início". O valor respeita o modo discreto.
+
+**Palco**: um painel decorativo (`aria-hidden`; o que ele mostra também está no conteúdo), acima do conteúdo no celular e à esquerda a partir de `lg` (no passo 3 ele acompanha a rolagem).
+
+- Passo 1: o "p" pende de um fio, sobre três cartões com "Valores de exemplo".
+- Passo 2: o cartão da conta espelha nome, tipo e saldo. Com conta já cadastrada: "Conta pronta" e quantas há, sem valores.
+- Passo 3: contagem das ligadas, até 8 ícones e "+N".
+- Passo 4: dois meses numa faixa, com o mês financeiro pintado e o peso no dia escolhido. No desktop, o período aparece em destaque ("5/out a 4/nov").
+- Resumo: o fio desce até o peso.
+
+Telas pequenas: no celular com altura abaixo de 700 px os cartões de exemplo somem; abaixo de 480 px (teclado aberto) o palco inteiro some. Com texto grande, somem os palcos dos passos 2 a 4 e os cartões de exemplo.
+
+**Foco e erros**: ao mudar de passo, o foco vai ao título, a página sobe e o leitor de tela ouve "Passo N de 4" (no primeiro carregamento, nada se move). Se a gravação falha, a pessoa fica no passo, com o erro acima do botão ("Sem conexão. Tente de novo.") e o foco de volta nele. O movimento está na §3.8.
+
+Depois do resumo: Início com **3 dicas contextuais** sequenciais (balão apontando): botão "+", previsão do mês, olho do modo discreto. Cada dica some ao tocar fora; só reaparece com "Rever dicas" (§6.16). As regras dos balões e das novidades estão na §6.16.
 
 ### 6.3 Início
 
