@@ -347,15 +347,29 @@ test("primeiros passos: categorias e início do mês", async ({ page }) => {
   // The demo already has accounts: the step just confirms it.
   await expect(page.getByText("Conta pronta")).toBeVisible();
   await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("button", { name: "Pets" }).click();
-  await expect(page.getByRole("button", { name: "Pets" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
+  const pets = page.getByRole("button", { name: "Pets" });
+  await pets.click();
+  await expect(pets).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Seu mês" })).toBeFocused();
+  // Back: the archived category is still in the grid and can be switched on
+  // again (the demo is left as it was).
+  await page.getByRole("button", { name: "Voltar" }).click();
+  await expect(pets).toHaveAttribute("aria-pressed", "false");
+  await pets.click();
+  await expect(pets).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("radio", { name: "5", exact: true }).click();
   await expect(page.getByText(/vai de 5\/\w+ a 4\/\w+\./)).toBeVisible();
   await page.getByRole("button", { name: "Concluir" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Tudo no prumo, Ana" }),
+  ).toBeFocused({ timeout: 30_000 });
+  const summary = page.getByRole("list").filter({ visible: true });
+  await expect(summary).toContainText("Conta pronta");
+  await expect(summary).toContainText(/\d+ categorias ligadas/);
+  await expect(summary).toContainText("Seu mês começa no dia 5");
+  await page.getByRole("link", { name: "Ir para o Início" }).click();
   await expect(page).toHaveURL(/\/inicio$/);
   expect(errors).toEqual([]);
 });
