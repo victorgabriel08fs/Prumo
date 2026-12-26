@@ -294,6 +294,16 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Onboarding redesenhado (versão 0.41.0) — 26/12/2026
+
+- [x] Palco ilustrado em cada passo (o fio de prumo), duas colunas no desktop, tela de resumo no fim e movimento só em CSS (doc 02 §6.2 e §3.8). Mesmas gravações; sem migração, flag, variável de ambiente nem CSP novos.
+- [x] Corrigido: categoria desligada sumia da grade ao voltar; falha no meio reenviava o que já tinha sido salvo; saldo ilegível gravava zero.
+- [x] Testes: `model.test.ts`, `e2e/onboarding.spec.ts` (sem gravar) e ajustes em `smoke`, `admin` e `texto-grande`.
+
+Ficou de fora:
+
+- Se a resposta de `createAccountAction` se perder, tentar de novo pode duplicar a conta.
+
 ### Economizar e reserva de emergência (versão 0.40.0) — 22/12/2026
 
 - [x] Planejar › Economizar: oportunidades pela própria média, limite com Desfazer (orçamento e aporte), reserva de emergência, assinaturas, parcelas e "Para onde foi". Bloco no Início, entradas em Planejar e Ajustes, novidade.
