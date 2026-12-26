@@ -144,6 +144,10 @@ test("entrar com Google: desligado some, ligado leva ao Google e mostra os erros
     await expect(card.getByRole("radio", { name: "Padrão" })).toBeChecked({
       timeout: 15_000,
     });
+    // The radio is optimistic: the toast is what says the server saved it.
+    await expect(
+      page.getByText(/Entrar com Google voltou ao padrão/),
+    ).toBeVisible({ timeout: 15_000 });
   }
   // Back to off: the button is gone again.
   await loggedOut();

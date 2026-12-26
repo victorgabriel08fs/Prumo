@@ -1403,7 +1403,7 @@ Mesma flag e mesmas regras de página (sessão dentro de `<Suspense>`, `error.ts
 - **Fio**: uma linha de 2 px em `--primary` do "p" da abertura ao "p" do fecho, do tamanho do progresso da rolagem, com o losango do wordmark na ponta (`ScrollThread`). Sua posição vem só do CSS (`globals.css`, "Homepage"); só `transform` muda.
 - **Movimento reduzido ou sem JavaScript**: o fio inteiro e parado, os dois wordmarks completos, o teclado com "R$ 64,50" e o toast, o saldo no valor final, o cartão da privacidade já com "Valores ocultos"; nada se desloca (tempos em §3.8).
 - **Acessibilidade**: axe sem violações nos dois temas, a 360 px e no desktop; a 200% de texto, sem rolagem lateral a 360 e 430 px.
-- **Indexação**: continua `noindex` (app por convite, domínio provisório); abrir só a `/` quando houver domínio próprio.
+- **Indexação**: continua `noindex` (app por convite, domínio provisório); abrir só a `/` quando houver domínio próprio. O `robots.txt` libera só o `LinkedInBot`, para a prévia do link.
 
 ### 6.20 Termos, privacidade e aceite
 

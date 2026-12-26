@@ -271,7 +271,7 @@ O que configurar no Sentry:
 - **Administração**: `requireAdmin()` nas páginas e `adminAction` nas Server Actions releem o papel no banco a cada requisição e exigem uma sessão aberta ou confirmada com passkey (coluna `session.passkey_verified_at`, carimbada só por `/passkey/verify-authentication`; `/update-session` fica desligado); as regras (ninguém age sobre a própria conta, sempre sobra um administrador ativo, a conta do dono não é excluída nem redefinida) e a auditoria rodam na mesma transação da mudança, com as contas travadas. As rotas HTTP do plugin admin do Better Auth ficam desligadas, e não existe personificação.
 - **Convites e links de redefinição**: token em duas partes (seletor + verificador de 32 bytes), só o SHA-256 do verificador no banco, comparação em tempo constante, uso único, 72 h, limite de tentativas por endereço na página e na action; o token nunca vai para log nem para a auditoria.
 - **Limite por pessoa nas ações caras**: analisar extrato (20 a cada 10 min), confirmar importação (10 a cada 10 min), lançamento por texto (30 por minuto) e exportar CSV (10 a cada 10 min; a rota responde 429 com `Retry-After`). Regras em `src/server/security/limits.ts`.
-- **Cabeçalhos** ([`next.config.ts`](next.config.ts)): HSTS, Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` e `X-Robots-Tag: noindex, nofollow`. O `robots.txt` bloqueia todos os robôs.
+- **Cabeçalhos** ([`next.config.ts`](next.config.ts)): HSTS, Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` e `X-Robots-Tag: noindex, nofollow`. O `robots.txt` bloqueia todos os robôs, exceto o do LinkedIn (`LinkedInBot`), para a prévia do link.
 - **CSP sem nonce.** Tudo fica restrito à própria origem (scripts, estilos, imagens, fontes, conexões e formulários), e o app não pode ser exibido em iframe. Scripts e estilos inline continuam permitidos (`'unsafe-inline'`), porque o Next.js entrega a página pré-renderizada (Cache Components) com scripts inline, e nonces exigiriam renderizar cada página a cada requisição. A defesa contra XSS fica com o escape do React, a ausência de HTML vindo de dados do usuário e as restrições de origem da CSP, que limitam para onde um script injetado conseguiria enviar dados. O caminho para uma CSP com nonce está descrito no próprio `next.config.ts`.
 - A CSP bloqueia a Vercel Toolbar nos previews. Se ela fizer falta, desative-a em **Settings → General → Vercel Toolbar**, ou ignore os avisos no console.
 - Segredos só em variáveis de ambiente do servidor, nunca com o prefixo `NEXT_PUBLIC_` (a exceção é o DSN do Sentry, que não é segredo).
@@ -317,7 +317,7 @@ meu-finan/
 │  │  │                      # planejar, relatórios, ajustes e administração (admin/)
 │  │  ├─ api/auth/           # rotas do Better Auth
 │  │  ├─ api/cron/daily/     # job diário (Vercel Cron)
-│  │  └─ robots.ts           # bloqueia a indexação
+│  │  └─ robots.ts           # bloqueia os robôs, exceto o do LinkedIn
 │  ├─ components/
 │  │  ├─ ui/                 # componentes base (Button, Sheet, SegmentedControl…)
 │  │  ├─ app/ · brand/ · finance/ · money/ · charts/

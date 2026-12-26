@@ -24,14 +24,14 @@
     "test:e2e": "npm run demo -- --sem-dicas && next build && playwright test"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.8",
+    "@better-auth/passkey": "^1.7.32",
     "@date-fns/tz": "^1.5.0",
     "@electric-sql/pglite": "^0.5.10",
     "@neondatabase/serverless": "^1.2.0",
     "@sentry/nextjs": "^11.13.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^3.10.1",
-    "better-auth": "^1.7.8",
+    "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
