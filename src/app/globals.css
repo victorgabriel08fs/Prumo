@@ -667,8 +667,43 @@
     }
   }
 
+  /* Onboarding (§6.2): CSS only, so it plays before hydration. Tempos come
+     from onboarding/motion.ts (ONBOARDING_MOTION_VARS). On the first load
+     nothing with text slides (LCP): [data-onb-enter] only after a step. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-onb-enter="forward"] {
+      animation: onb-forward var(--onb-step-ms) var(--ease-enter) backwards;
+    }
+
+    [data-onb-enter="back"] {
+      animation: onb-back var(--onb-step-ms) var(--ease-enter) backwards;
+    }
+
+    .onb-drop {
+      animation: onb-drop var(--onb-drop-ms) var(--ease-enter) backwards;
+    }
+
+    .onb-card {
+      animation: onb-card var(--onb-card-ms) var(--ease-enter)
+        calc(var(--onb-card-delay-ms) + var(--onb-stagger-ms) * var(--i, 0))
+        backwards;
+    }
+
+    .onb-line {
+      animation: onb-line var(--onb-thread-ms) var(--ease-enter) backwards;
+    }
+
+    .onb-weight {
+      animation: onb-weight var(--onb-thread-ms) var(--ease-enter) backwards;
+    }
+  }
+
   /* Reduced motion: no movement, a 120ms fade instead (§3.8). */
   @media (prefers-reduced-motion: reduce) {
+    [data-onb-enter] {
+      animation: fade-in var(--onb-fade-ms) linear;
+    }
+
     .skeleton::after {
       display: none;
     }
@@ -780,6 +815,56 @@ input:-webkit-autofill[aria-invalid="true"]:focus-visible {
   from {
     opacity: 0;
     transform: translateY(var(--home-rise-px));
+  }
+}
+
+@keyframes onb-forward {
+  from {
+    opacity: 0;
+    transform: translateX(var(--onb-step-px));
+  }
+}
+
+@keyframes onb-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--onb-step-px)));
+  }
+}
+
+@keyframes onb-drop {
+  from {
+    transform: translateY(calc(-1 * var(--onb-drop-px)));
+  }
+}
+
+@keyframes onb-card {
+  from {
+    opacity: 0;
+    transform: translateY(var(--onb-card-px));
+  }
+}
+
+@keyframes onb-line {
+  0% {
+    transform: scaleY(0);
+  }
+  78%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes onb-weight {
+  0% {
+    transform: translateY(-100%);
+  }
+  78%,
+  100% {
+    transform: translateY(0);
+  }
+  89% {
+    transform: translateY(-4px);
   }
 }
 

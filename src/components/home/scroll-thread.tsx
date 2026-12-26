@@ -8,15 +8,13 @@ import {
   useTransform,
 } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { PLUMB_WEIGHT_PATH } from "@/components/brand/wordmark";
 import {
   type ThreadState,
   threadLength,
   threadState,
   weightScale,
 } from "./model";
-
-/** The diamond weight of the wordmark, with its top point at the origin. */
-const WEIGHT_PATH = "M0 0l8.5 9.5l-8.5 12.5l-8.5 -12.5Z";
 
 /**
  * The page's thread (doc 02 §6.19): a 2px line in --primary that runs from
@@ -74,7 +72,7 @@ export function ScrollThread() {
             <m.div className="home-thread-weight" style={{ scale }}>
               <svg aria-hidden="true" viewBox="-10 -1.5 20 25">
                 <path
-                  d={WEIGHT_PATH}
+                  d={PLUMB_WEIGHT_PATH}
                   className="fill-primary stroke-primary"
                   strokeWidth={3}
                   strokeLinejoin="round"
